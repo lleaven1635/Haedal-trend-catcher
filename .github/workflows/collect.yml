@@ -1,0 +1,13 @@
+# 하루 1회 수집기 실행 (collector/main.py). 키는 GitHub Secrets에서 읽음
+# TODO: schedule(cron) 추가, Python 설치·의존성 설치·실행 단계 채우기
+name: collect
+
+on:
+  workflow_dispatch:
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TODO"
