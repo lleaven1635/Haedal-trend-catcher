@@ -157,3 +157,21 @@ create policy "read stages of approved items" on stages
 create policy "read naver of approved items" on naver_trends
   for select to anon, authenticated
   using (exists (select 1 from items i where i.id = item_id and i.status = 'approved'));
+
+
+-- ───────────── API 권한 (GRANT) ─────────────
+-- 새 Supabase 프로젝트는 SQL로 만든 테이블에 API 권한을 자동으로 안 줄 수 있음.
+-- 행 단위 제한은 위 RLS가 하고, 여기서는 테이블 단위 권한만 줌.
+
+grant usage on schema public to anon, authenticated, service_role;
+
+-- 웹 (읽기만). aliases는 웹이 안 쓰므로 안 줌
+grant select on items, videos, item_videos, stages, naver_trends, item_display
+  to anon, authenticated;
+grant execute on function item_counts(date, date), item_daily_counts(int, date, date)
+  to anon, authenticated;
+
+-- 수집기·관리 화면 (service role)
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
