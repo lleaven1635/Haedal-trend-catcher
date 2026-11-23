@@ -41,11 +41,14 @@ supabase.rpc("item_counts", { p_from: "2026-11-14", p_to: "2026-11-20" })
 환경 변수 (로컬 `web/.env.local`, 배포는 Vercel):
 
 ```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=     # NEXT_PUBLIC_ 붙이지 말 것
+NEXT_PUBLIC_SUPABASE_URL=      # https://xxxx.supabase.co 까지만. 끝에 /rest/v1 붙이지 말 것
+NEXT_PUBLIC_SUPABASE_ANON_KEY= # publishable 키 (sb_publishable_...)
+SUPABASE_SERVICE_ROLE_KEY=     # secret 키 (sb_secret_...). NEXT_PUBLIC_ 붙이지 말 것
 ADMIN_PASSWORD=                # 관리 화면 잠금
 ```
+
+- URL은 대시보드의 **Project URL**을 씁니다. RESTful endpoint(`.../rest/v1/`)를 넣으면 라이브러리가 `/rest/v1`을 한 번 더 붙여서 `PGRST125 Invalid path` 에러가 납니다.
+- 키 이름은 Supabase 예전 이름(anon, service role)을 따랐습니다. 새 대시보드의 publishable 키가 anon, secret 키가 service role입니다.
 
 ## 읽을 곳
 
