@@ -99,7 +99,7 @@ stages ───┘
 - 웹에는 `status = 'approved'`만 보임 (view + RLS)
 - 영상 정보는 upsert (같은 video_id면 `view_count`, `fetched_at`만 갱신)
 - 음악 항목 이름은 `곡 이름 - 가수` (예: `Inside Out - RESCENE`). 한글 표기는 별칭으로
-- 날짜는 한국 시간(`Asia/Seoul`) 기준으로 묶음. 주는 월요일 0시 시작
+- 날짜는 한국 시간(`Asia/Seoul`) 기준으로 묶음. 주는 한국 시간 어제 기준 최근 7일 단위(최근 7일 vs 그 전 7일)
 - 기간 선택은 최근 7일(기본) / 14일 / 30일. 처음 한 번 `publishedBefore`로 최근 8주를 채워 둠
 - 권한: anon 키는 읽기만 (RLS). 수집기·관리 화면은 service role 키, 서버에서만 사용
 
