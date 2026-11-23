@@ -83,7 +83,8 @@ stages ───┘
 |---|---|---|
 | `items` | 테이블 | 유행 하나. 이름, 카테고리(food/music), 설명, 대표 이미지, 상태(candidate/approved/rejected) |
 | `aliases` | 테이블 | 같은 유행의 다른 이름 하나 (두쫀쿠 / 두바이 쫀득쿠키) |
-| `videos` | 테이블 | YouTube 영상 하나. 채널, 게시일, 조회수 |
+| `videos` | 테이블 | YouTube 영상 하나. 채널, 게시일, 조회수, 태그 |
+| `extractions` | 테이블 | 이름 추출을 끝낸 영상. 여기 없는 영상만 LLM에 보냄 |
 | `item_videos` | 테이블 | "이 영상이 이 유행을 언급함" |
 | `stages` | 테이블 | 유행 하나의 현재 단계. 자동값, 덮어쓴 값+이유, growth_rate, 대표 고정, 검토 필요 |
 | `naver_trends` | 테이블 | (선택) 유행 하나의 하루치 네이버 검색량 |
@@ -97,6 +98,7 @@ stages ───┘
 - 대표 이미지 = `items.image_url`, 없으면 조회수가 가장 높은 연결 영상 썸네일
 - 웹에는 `status = 'approved'`만 보임 (view + RLS)
 - 영상 정보는 upsert (같은 video_id면 `view_count`, `fetched_at`만 갱신)
+- 음악 항목 이름은 `곡 이름 - 가수` (예: `Inside Out - RESCENE`). 한글 표기는 별칭으로
 - 날짜는 한국 시간(`Asia/Seoul`) 기준으로 묶음. 주는 월요일 0시 시작
 - 기간 선택은 최근 7일(기본) / 14일 / 30일. 처음 한 번 `publishedBefore`로 최근 8주를 채워 둠
 - 권한: anon 키는 읽기만 (RLS). 수집기·관리 화면은 service role 키, 서버에서만 사용
@@ -197,8 +199,8 @@ stages ───┘
 
 | | A: 수집·판정 | B: 추출·설명 |
 |---|---|---|
-| 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml`, `naver.py` | `extract.py`, `describe.py`, `collector/prompts/` |
-| 쓰는 테이블 | `videos`, `stages` | `items`(후보), `aliases`, `item_videos`, `items.description` |
+| 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml`, `naver.py` | `extract.py`, `describe.py`, `llm.py`, `collector/prompts/` |
+| 쓰는 테이블 | `videos`(태그 포함), `stages` | `items`(후보), `aliases`, `item_videos`, `extractions`, `items.description` |
 | 키 | YouTube API 키 | LLM API 키 |
 | 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
 | 브랜치 (모듈마다 하나) | `feat/collector-youtube`, `feat/collector-judge`, `feat/collector-main` | `feat/collector-extract`, `feat/collector-describe` |
@@ -207,7 +209,8 @@ stages ───┘
 - 모든 모듈은 `run(db)` 함수 하나를 공개한다 (`db` = `collector/db.py`의 `get_client()`). `main.py`(A)는 `youtube.run → extract.run → judge.run → describe.run` 순서로 부르기만 한다
 - 공용 파일(`db.py`, `requirements.txt`, `.env.example`)은 한 줄 추가 정도만, 고치면 상대에게 알린다
 - 함께 할 일: 판정 기준 조정(8단계), 시드 영상 정리 시점
-- 미정: extract가 이미 처리한 영상을 다시 LLM에 보내지 않게 표시할 방법 (예: `videos.extracted_at` 추가. 스키마 변경이라 팀 합의 필요)
+- 테이블 단위로 나뉜다: A는 `videos`·`stages`만, B는 위 B 테이블만 쓴다 (서로 읽기는 OK)
+- A는 상세 조회 때 `snippet.tags`를 `videos.tags`에 저장한다 (음악 가수 정보가 태그에만 있음)
 
 ### 웹 쪽 (2명)
 
