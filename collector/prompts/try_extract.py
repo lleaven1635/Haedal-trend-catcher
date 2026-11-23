@@ -5,40 +5,12 @@
 import json
 from pathlib import Path
 
+from collector.extract import SCHEMA
 from collector.llm import generate_json
 
 HERE = Path(__file__).resolve().parent
 BATCH = 25
 
-SCHEMA = {
-    "type": "OBJECT",
-    "properties": {
-        "results": {
-            "type": "ARRAY",
-            "items": {
-                "type": "OBJECT",
-                "properties": {
-                    "video_id": {"type": "STRING"},
-                    "names": {
-                        "type": "ARRAY",
-                        "items": {
-                            "type": "OBJECT",
-                            "properties": {
-                                "name": {"type": "STRING"},
-                                "category": {"type": "STRING", "enum": ["food", "music"]},
-                                "aliases": {"type": "ARRAY", "items": {"type": "STRING"}},
-                                "generic": {"type": "BOOLEAN"},
-                            },
-                            "required": ["name", "category", "aliases", "generic"],
-                        },
-                    },
-                },
-                "required": ["video_id", "names"],
-            },
-        }
-    },
-    "required": ["results"],
-}
 
 
 def main() -> None:
