@@ -32,7 +32,13 @@ create table videos (
   channel_title text,
   published_at  timestamptz,
   view_count    bigint,
+  tags          text[],                          -- snippet.tags (이름 추출용, A가 저장)
   fetched_at    timestamptz not null default now()
+);
+
+create table extractions (                       -- 이름 추출을 끝낸 영상 (B만 씀). 여기 없는 영상만 LLM에 보냄
+  video_id     text primary key references videos(video_id) on delete cascade,
+  extracted_at timestamptz not null default now()
 );
 
 create table item_videos (                       -- 어떤 영상이 어떤 유행을 언급했나
@@ -139,6 +145,7 @@ alter table videos       enable row level security;
 alter table item_videos  enable row level security;
 alter table stages       enable row level security;
 alter table naver_trends enable row level security;
+alter table extractions  enable row level security;  -- 정책 없음 → 웹(anon)은 못 읽음
 
 create policy "read approved items" on items
   for select to anon, authenticated using (status = 'approved');
