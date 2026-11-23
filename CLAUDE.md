@@ -191,6 +191,24 @@ stages ───┘
 8. **판정 기준 조정**: 실제 데이터 보면서 기준 수치 조정, 예외 처리
 9. **(여유 있으면) 네이버**
 
+#### 데이터 쪽 분업
+
+숫자 쪽(A)과 LLM 쪽(B)으로 나눈다. 둘 다 시드 데이터(영상·연결)로 바로 시작할 수 있어 서로 기다리지 않는다.
+
+| | A: 수집·판정 | B: 추출·설명 |
+|---|---|---|
+| 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml`, `naver.py` | `extract.py`, `describe.py`, `collector/prompts/` |
+| 쓰는 테이블 | `videos`, `stages` | `items`(후보), `aliases`, `item_videos`, `items.description` |
+| 키 | YouTube API 키 | LLM API 키 |
+| 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
+| 브랜치 (모듈마다 하나) | `feat/collector-youtube`, `feat/collector-judge`, `feat/collector-main` | `feat/collector-extract`, `feat/collector-describe` |
+
+약속:
+- 모든 모듈은 `run(db)` 함수 하나를 공개한다 (`db` = `collector/db.py`의 `get_client()`). `main.py`(A)는 `youtube.run → extract.run → judge.run → describe.run` 순서로 부르기만 한다
+- 공용 파일(`db.py`, `requirements.txt`, `.env.example`)은 한 줄 추가 정도만, 고치면 상대에게 알린다
+- 함께 할 일: 판정 기준 조정(8단계), 시드 영상 정리 시점
+- 미정: extract가 이미 처리한 영상을 다시 LLM에 보내지 않게 표시할 방법 (예: `videos.extracted_at` 추가. 스키마 변경이라 팀 합의 필요)
+
 ### 웹 쪽 (2명)
 
 1. **프로젝트 세팅**: Next.js 생성, Supabase 연결, Vercel 배포까지 (빈 페이지라도 먼저 배포)
