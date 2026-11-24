@@ -8,6 +8,7 @@ import {
 import { getDateRange } from "@/lib/date";
 import StageBadge from "@/components/StageBadge";
 import TrendMentionChart from "@/components/TrendMentionChart";
+import VideoCard from "@/components/VideoCard";
 
 interface TrendDetailPageProps {
   params: Promise<{ id: string }>;
@@ -151,39 +152,9 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
         </p>
 
         {videosResult.status === "success" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {videosResult.data.map((vid) => (
-              <a
-                key={vid.video_id}
-                href={`https://www.youtube.com/watch?v=${vid.video_id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group block border border-slate-200 rounded-xl overflow-hidden hover:border-slate-400 transition"
-              >
-                <div className="relative w-full h-32 bg-slate-100 overflow-hidden">
-                  {vid.thumbnail_url ? (
-                    <img
-                      src={vid.thumbnail_url}
-                        alt={vid.title || "관련 YouTube 영상 썸네일"}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
-                      썸네일 없음
-                    </div>
-                  )}
-                </div>
-                <div className="p-3">
-                  <h4 className="text-xs font-semibold text-slate-900 line-clamp-2 group-hover:text-blue-600 transition">
-                    {vid.title || "제목 정보 없음"}
-                  </h4>
-                  <div className="mt-2 text-[11px] text-slate-500">
-                    {vid.view_count === null
-                      ? "조회수 미수집"
-                      : `조회수 ${vid.view_count.toLocaleString()}회`}
-                  </div>
-                </div>
-              </a>
+              <VideoCard key={vid.video_id} video={vid} />
             ))}
           </div>
         ) : videosResult.status === "empty" ? (
