@@ -7,6 +7,7 @@ import {
 } from "@/lib/trends";
 import { getDateRange } from "@/lib/date";
 import StageBadge from "@/components/StageBadge";
+import TrendMentionChart from "@/components/TrendMentionChart";
 
 interface TrendDetailPageProps {
   params: Promise<{ id: string }>;
@@ -53,8 +54,6 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
     getDailyMentionCounts(itemId, p_from, p_to),
     getTopVideosByTrend(itemId),
   ]);
-  const dailyCounts = dailyResult.status === "success" ? dailyResult.data : [];
-  const maxDailyCount = Math.max(...dailyCounts.map((count) => count.video_count), 1);
 
   return (
     <main className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
@@ -130,37 +129,10 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
         </p>
 
         {dailyResult.status === "success" ? (
-          <div className="space-y-2">
-            <div className="h-44 flex items-end gap-1.5 sm:gap-2 pt-6 pb-2 px-2 border-b border-slate-200">
-              {dailyCounts.map((d) => {
-                const heightPercent = Math.round((d.video_count / maxDailyCount) * 100);
-                return (
-                  <div
-                    key={d.day}
-                    className="flex-1 flex flex-col items-center gap-1 group relative h-full justify-end"
-                  >
-                    <div
-                      style={{ height: `${Math.max(heightPercent, 4)}%` }}
-                      className="w-full bg-blue-500 group-hover:bg-blue-600 rounded-t transition"
-                    />
-                    <span className="text-[10px] text-slate-400 rotate-45 sm:rotate-0 origin-left mt-1">
-                      {d.day.slice(5)}
-                    </span>
-                    {/* 툴팁 */}
-                    <div className="absolute -top-7 hidden group-hover:block bg-slate-900 text-white text-[10px] py-0.5 px-1.5 rounded whitespace-nowrap shadow-sm z-10">
-                      {d.day}: {d.video_count}건
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="text-right text-[11px] text-slate-400">
-              * 차트 라이브러리(Recharts 등) 연결 가능 (B 담당 상세 개선 항목)
-            </div>
-          </div>
+          <TrendMentionChart data={dailyResult.data} />
         ) : dailyResult.status === "empty" ? (
           <div className="p-8 text-center text-slate-400 text-sm">
-            해당 기간 동안 수집된 언급 영상이 없습니다.
+            일별 집계 데이터가 없습니다.
           </div>
         ) : (
           <div className="p-8 text-center text-slate-400 text-sm">
