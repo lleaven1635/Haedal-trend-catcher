@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
-import { ItemDisplay, VideoItem, ItemDailyCount } from "@/lib/types";
+import {
+  getDailyMentionCounts,
+  getTopVideosByTrend,
+  getTrendById,
+} from "@/lib/trends";
 import { getDateRange } from "@/lib/date";
 import StageBadge from "@/components/StageBadge";
 
@@ -13,43 +16,45 @@ export const revalidate = 60;
 
 export default async function TrendDetailPage({ params }: TrendDetailPageProps) {
   const { id } = await params;
-  const itemId = parseInt(id, 10);
-
-  if (isNaN(itemId)) {
+  if (!/^[1-9]\d*$/.test(id)) {
     notFound();
   }
 
-  // 1. 기본 유행 정보 조회 (item_display)
-  const { data: itemData, error: itemError } = await supabase
-    .from("item_display")
-    .select("*")
-    .eq("id", itemId)
-    .single();
-
-  if (itemError || !itemData) {
+  const itemId = Number(id);
+  if (!Number.isSafeInteger(itemId)) {
     notFound();
   }
 
-  const item = itemData as ItemDisplay;
+  const trendResult = await getTrendById(itemId);
 
-  // 2. 최근 14일 일별 영상 언급 추이 데이터 (item_daily_counts)
+  if (trendResult.status === "empty") {
+    notFound();
+  }
+
+  if (trendResult.status === "error") {
+    return (
+      <main className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+        <section className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900">트렌드 정보를 불러오지 못했습니다.</h1>
+          <p className="mt-2 text-sm text-slate-500">{trendResult.message}</p>
+          <Link href="/trends" className="inline-block mt-5 text-sm font-medium text-blue-600 hover:text-blue-700">
+            목록으로 돌아가기
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  const item = trendResult.data;
+
+  // 2. 최근 14일 집계와 관련 영상은 독립적이므로 병렬 조회합니다.
   const { from: p_from, to: p_to } = getDateRange(14);
-  const { data: dailyData } = await supabase.rpc("item_daily_counts", {
-    p_item_id: itemId,
-    p_from,
-    p_to,
-  });
-  const dailyCounts: ItemDailyCount[] = (dailyData as ItemDailyCount[]) || [];
-
-  // 3. 관련 영상 최대 3개 조회 (조회수 높은 순)
-  const { data: videoData } = await supabase
-    .from("videos")
-    .select("video_id, title, thumbnail_url, view_count, item_videos!inner(item_id)")
-    .eq("item_videos.item_id", itemId)
-    .order("view_count", { ascending: false })
-    .limit(3);
-
-  const videos: VideoItem[] = (videoData as unknown as VideoItem[]) || [];
+  const [dailyResult, videosResult] = await Promise.all([
+    getDailyMentionCounts(itemId, p_from, p_to),
+    getTopVideosByTrend(itemId),
+  ]);
+  const dailyCounts = dailyResult.status === "success" ? dailyResult.data : [];
+  const maxDailyCount = Math.max(...dailyCounts.map((count) => count.video_count), 1);
 
   return (
     <main className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
@@ -124,12 +129,11 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
           한국 시간(Asia/Seoul) 기준 영상 게시일별 언급 수
         </p>
 
-        {dailyCounts.length > 0 ? (
+        {dailyResult.status === "success" ? (
           <div className="space-y-2">
             <div className="h-44 flex items-end gap-1.5 sm:gap-2 pt-6 pb-2 px-2 border-b border-slate-200">
               {dailyCounts.map((d) => {
-                const maxCount = Math.max(...dailyCounts.map((x) => x.video_count), 1);
-                const heightPercent = Math.round((d.video_count / maxCount) * 100);
+                const heightPercent = Math.round((d.video_count / maxDailyCount) * 100);
                 return (
                   <div
                     key={d.day}
@@ -154,9 +158,13 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
               * 차트 라이브러리(Recharts 등) 연결 가능 (B 담당 상세 개선 항목)
             </div>
           </div>
-        ) : (
+        ) : dailyResult.status === "empty" ? (
           <div className="p-8 text-center text-slate-400 text-sm">
             해당 기간 동안 수집된 언급 영상이 없습니다.
+          </div>
+        ) : (
+          <div className="p-8 text-center text-slate-400 text-sm">
+            {dailyResult.message}
           </div>
         )}
       </section>
@@ -170,9 +178,9 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
           유튜브 조회수가 높은 순서로 정렬된 관련 영상입니다.
         </p>
 
-        {videos.length > 0 ? (
+        {videosResult.status === "success" ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {videos.map((vid) => (
+            {videosResult.data.map((vid) => (
               <a
                 key={vid.video_id}
                 href={`https://www.youtube.com/watch?v=${vid.video_id}`}
@@ -184,7 +192,7 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
                   {vid.thumbnail_url ? (
                     <img
                       src={vid.thumbnail_url}
-                      alt={vid.title}
+                        alt={vid.title || "관련 YouTube 영상 썸네일"}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     />
                   ) : (
@@ -195,18 +203,24 @@ export default async function TrendDetailPage({ params }: TrendDetailPageProps) 
                 </div>
                 <div className="p-3">
                   <h4 className="text-xs font-semibold text-slate-900 line-clamp-2 group-hover:text-blue-600 transition">
-                    {vid.title}
+                    {vid.title || "제목 정보 없음"}
                   </h4>
                   <div className="mt-2 text-[11px] text-slate-500">
-                    조회수 {vid.view_count.toLocaleString()}회
+                    {vid.view_count === null
+                      ? "조회수 미수집"
+                      : `조회수 ${vid.view_count.toLocaleString()}회`}
                   </div>
                 </div>
               </a>
             ))}
           </div>
-        ) : (
+        ) : videosResult.status === "empty" ? (
           <div className="p-8 text-center text-slate-400 text-sm">
             등록된 관련 영상이 없습니다.
+          </div>
+        ) : (
+          <div className="p-8 text-center text-slate-400 text-sm">
+            {videosResult.message}
           </div>
         )}
       </section>
