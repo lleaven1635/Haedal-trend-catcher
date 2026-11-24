@@ -40,68 +40,69 @@ export default function TrendMentionChart({ data }: TrendMentionChartProps) {
 
   return (
     <div className="space-y-5">
-      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
-          <dt className="text-xs font-medium text-slate-500">최근 14일 총 언급 영상 수</dt>
-          <dd className="mt-1 text-xl font-bold text-slate-900">{totalCount.toLocaleString()}건</dd>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border-2 border-[#171512] bg-[#FAD85D] px-4 py-3 shadow-[3px_3px_0_#171512]">
+          <dt className="text-xs font-black text-[#171512]/70">최근 14일 총 언급 영상 수</dt>
+          <dd className="mt-1 text-2xl font-black text-[#171512]">{totalCount.toLocaleString()}건</dd>
         </div>
-        <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
-          <dt className="text-xs font-medium text-slate-500">일평균 언급 영상 수</dt>
-          <dd className="mt-1 text-xl font-bold text-slate-900">{averageCount.toFixed(2)}건</dd>
+        <div className="rounded-xl border-2 border-[#171512] bg-[#B9A9ED] px-4 py-3 shadow-[3px_3px_0_#171512]">
+          <dt className="text-xs font-black text-[#171512]/70">일평균 언급 영상 수</dt>
+          <dd className="mt-1 text-2xl font-black text-[#171512]">{averageCount.toFixed(2)}건</dd>
         </div>
-        <div className="rounded-lg bg-slate-50 border border-slate-100 px-4 py-3">
-          <dt className="text-xs font-medium text-slate-500">최고 일별 언급 영상 수</dt>
-          <dd className="mt-1 text-xl font-bold text-slate-900">{maxCount.toLocaleString()}건</dd>
+        <div className="rounded-xl border-2 border-[#171512] bg-[#C9EA70] px-4 py-3 shadow-[3px_3px_0_#171512]">
+          <dt className="text-xs font-black text-[#171512]/70">최고 일별 언급 영상 수</dt>
+          <dd className="mt-1 text-2xl font-black text-[#171512]">{maxCount.toLocaleString()}건</dd>
         </div>
       </dl>
 
       {hasNoMentions && (
-        <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status">
+        <p className="rounded-xl border-2 border-[#171512] bg-[#F8F3E3] px-4 py-3 text-sm font-bold text-[#171512]" role="status">
           최근 14일간 집계된 언급 영상이 없습니다.
         </p>
       )}
 
       <div
-        className="h-72 w-full"
+        className="h-64 w-full min-w-0 rounded-xl border-2 border-[#171512] bg-[#F8F3E3] p-2 sm:h-80 sm:p-3"
+        style={{ width: "100%", minWidth: 0 }}
         role="img"
         aria-label={`최근 14일 일별 영상 언급량 그래프. 총 ${totalCount}건, 일평균 ${averageCount.toFixed(2)}건, 최고 ${maxCount}건`}
       >
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 4 }}>
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <LineChart data={chartData} margin={{ top: 12, right: 12, left: -12, bottom: 4 }}>
+            <CartesianGrid stroke="#d6cfbd" strokeDasharray="4 4" />
             <XAxis
               dataKey="label"
-              tick={{ fill: "#64748b", fontSize: 11 }}
+              tick={{ fill: "#171512", fontSize: 11, fontWeight: 700 }}
               tickLine={false}
-              axisLine={{ stroke: "#cbd5e1" }}
+              axisLine={{ stroke: "#171512", strokeWidth: 2 }}
               interval="preserveStartEnd"
             />
             <YAxis
               allowDecimals={false}
               domain={[0, Math.max(maxCount, 1)]}
-              tick={{ fill: "#64748b", fontSize: 11 }}
+              tick={{ fill: "#171512", fontSize: 11, fontWeight: 700 }}
               tickLine={false}
-              axisLine={false}
+              axisLine={{ stroke: "#171512", strokeWidth: 2 }}
               width={36}
             />
             <Tooltip
               labelFormatter={(_label, payload) => `날짜: ${payload[0]?.payload.day ?? "-"}`}
               formatter={(value) => [`${Number(value).toLocaleString()}건`, "영상 언급 수"]}
-              contentStyle={{ borderRadius: "0.5rem", borderColor: "#cbd5e1" }}
+              contentStyle={{ border: "2px solid #171512", borderRadius: 12, backgroundColor: "#F8F3E3", color: "#171512", fontWeight: 700 }}
             />
             <Line
               type="linear"
               dataKey="videoCount"
               name="영상 언급 수"
-              stroke="#2563eb"
-              strokeWidth={2}
-              dot={{ r: 3, strokeWidth: 2, fill: "#ffffff" }}
-              activeDot={{ r: 5 }}
+              stroke="#171512"
+              strokeWidth={3}
+              dot={{ r: 4, stroke: "#171512", strokeWidth: 2, fill: "#F58D65" }}
+              activeDot={{ r: 6, stroke: "#171512", strokeWidth: 2, fill: "#FAD85D" }}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-xs text-slate-500">가로축은 날짜, 세로축은 해당 날짜의 영상 언급 건수입니다.</p>
+      <p className="text-xs font-medium text-[#171512]/70">가로축은 날짜, 세로축은 해당 날짜의 영상 언급 건수입니다.</p>
     </div>
   );
 }
