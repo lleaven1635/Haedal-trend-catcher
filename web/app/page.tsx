@@ -1,60 +1,21 @@
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 import { ItemDisplay } from "@/lib/types";
+import {
+  getFeaturedTrendFromSeed,
+  getCoolingTrendsFromSeed,
+  formatGrowthRate,
+} from "@/lib/seedTrends";
 import StageBadge from "@/components/StageBadge";
 import TrendImage from "@/components/TrendImage";
 
 export const revalidate = 60; // 1분 캐시 갱신
 
 export default async function HomePage() {
-  let featuredItem: ItemDisplay | null = null;
-  let coolingItems: ItemDisplay[] = [];
-  let fetchError = false;
+  // Git에 등록된 시드 데이터(data/seed.json)와 직접 연동
+  const featuredItem: ItemDisplay | null = getFeaturedTrendFromSeed();
+  const coolingItems: ItemDisplay[] = getCoolingTrendsFromSeed(5);
 
-  try {
-    // 1. 이번 주 가장 뜨는 유행 1개 조회
-    // 우선순위: is_featured = true 1개 -> 없으면 stage = 'rising' 중 growth_rate 최대 1개
-    const { data: featuredData, error: featuredErr } = await supabase
-      .from("item_display")
-      .select("*")
-      .eq("is_featured", true)
-      .limit(1);
-
-    if (featuredErr) throw featuredErr;
-
-    if (featuredData && featuredData.length > 0) {
-      featuredItem = featuredData[0] as ItemDisplay;
-    } else {
-      const { data: risingData, error: risingErr } = await supabase
-        .from("item_display")
-        .select("*")
-        .eq("stage", "rising")
-        .order("growth_rate", { ascending: false, nullsFirst: false })
-        .limit(1);
-
-      if (risingErr) throw risingErr;
-
-      if (risingData && risingData.length > 0) {
-        featuredItem = risingData[0] as ItemDisplay;
-      }
-    }
-
-    // 2. 끝물 경보 목록 조회 (stage = 'cooling' 최대 5개)
-    const { data: coolingData, error: coolingErr } = await supabase
-      .from("item_display")
-      .select("*")
-      .eq("stage", "cooling")
-      .limit(5);
-
-    if (coolingErr) throw coolingErr;
-
-    if (coolingData) {
-      coolingItems = coolingData as ItemDisplay[];
-    }
-  } catch (err) {
-    console.error("홈 화면 데이터 조회 실패:", err);
-    fetchError = true;
-  }
+  const growthInfo = featuredItem ? formatGrowthRate(featuredItem.growth_rate) : null;
 
   return (
     <main className="min-h-screen bg-[#F8F3E3] px-4 py-6 text-[#171512] sm:px-6 sm:py-8 lg:px-8">
@@ -81,13 +42,6 @@ export default async function HomePage() {
             </Link>
           </div>
         </header>
-
-        {/* 에러 발생 시 안내 배너 */}
-        {fetchError && (
-          <div className="mb-6 rounded-2xl border-2 border-[#171512] bg-[#F58D65] p-4 text-center font-black text-sm text-[#171512] shadow-[4px_4px_0_#171512]">
-            ⚠️ 서버 데이터를 일시적으로 가져오지 못했습니다. 잠시 후 새로고침 해주세요.
-          </div>
-        )}
 
         {/* 1. 이번 주 대표 유행 (V2 메인 하이라이트) */}
         <section className="mb-8">
@@ -137,11 +91,15 @@ export default async function HomePage() {
                   </p>
 
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t-2 border-[#171512]/10">
-                    {featuredItem.growth_rate !== null ? (
+                    {growthInfo && growthInfo.rawPercentage !== null ? (
                       <span className="text-xs font-black text-[#171512]">
-                        지난주 대비 언급 증가율:{" "}
-                        <strong className="text-sm font-black text-[#171512]">
-                          +{Math.round(featuredItem.growth_rate * 100)}%
+                        지난주 대비 언급:{" "}
+                        <strong
+                          className={`text-sm font-black ${
+                            growthInfo.isNegative ? "text-[#F58D65]" : "text-[#171512]"
+                          }`}
+                        >
+                          {growthInfo.text}
                         </strong>
                       </span>
                     ) : (
@@ -158,9 +116,7 @@ export default async function HomePage() {
             </Link>
           ) : (
             <div className="rounded-2xl border-2 border-dashed border-[#171512] bg-white p-8 text-center text-sm font-bold text-[#171512]/70 shadow-[4px_4px_0_#171512]">
-              {fetchError
-                ? "데이터베이스 연결을 확인하고 있습니다."
-                : "현재 표시할 대표 유행 데이터가 없습니다."}
+              현재 표시할 대표 유행 데이터가 없습니다.
             </div>
           )}
         </section>
@@ -209,9 +165,7 @@ export default async function HomePage() {
             </div>
           ) : (
             <div className="rounded-2xl border-2 border-dashed border-[#171512] bg-white p-8 text-center text-sm font-bold text-[#171512]/70 shadow-[4px_4px_0_#171512]">
-              {fetchError
-                ? "끝물 경보 데이터를 불러오지 못했습니다."
-                : "현재 식는 중(끝물)으로 감지된 유행이 없습니다. 모두 안심하고 즐기세요! 🎉"}
+              현재 식는 중(끝물)으로 감지된 유행이 없습니다. 모두 안심하고 즐기세요! 🎉
             </div>
           )}
         </section>

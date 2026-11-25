@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MOCK_TRENDS } from "@/lib/mockData";
+import { getTrendsListFromSeed } from "@/lib/seedTrends";
 import StageBadge from "@/components/StageBadge";
 import TrendImage from "@/components/TrendImage";
 
@@ -11,6 +11,8 @@ interface TrendsPageProps {
   }>;
 }
 
+export const revalidate = 60;
+
 export default async function TrendsPage({ searchParams }: TrendsPageProps) {
   const params = await searchParams;
   const currentCategory = params.category || "all";
@@ -20,25 +22,8 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
     : 7;
   const currentSort = params.sort || "popular"; // "popular" | "name"
 
-  // 1. 카테고리 필터링 (DB 미연결 - 목데이터 기반)
-  let filtered = MOCK_TRENDS.filter((item) => {
-    if (currentCategory === "food") return item.category === "food";
-    if (currentCategory === "music") return item.category === "music";
-    return true;
-  });
-
-  // 2. 선택된 기간(7, 14, 30일)의 영상 수 매핑 및 정렬
-  const trendList = filtered.map((item) => ({
-    ...item,
-    currentVideoCount: item.counts[days],
-  }));
-
-  if (currentSort === "name") {
-    trendList.sort((a, b) => a.name.localeCompare(b.name, "ko"));
-  } else {
-    // 기본값: 영상 많은 순
-    trendList.sort((a, b) => b.currentVideoCount - a.currentVideoCount);
-  }
+  // Git에 등록된 seed.json 유행 데이터와 연동
+  const trendList = getTrendsListFromSeed(currentCategory, days, currentSort);
 
   return (
     <main className="min-h-screen bg-[#F8F3E3] px-4 py-6 text-[#171512] sm:px-6 sm:py-8 lg:px-8">
@@ -121,7 +106,7 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
           {/* 3. 정렬 옵션 바 (영상 많은 순 / 가나다순) */}
           <div className="border-t-2 border-[#171512]/10 pt-3 flex items-center justify-between">
             <span className="text-xs font-bold text-[#171512]/70">
-              총 <strong className="text-[#171512] font-black">{trendList.length}</strong>개의 유행 항목
+              총 <strong className="text-[#171512] font-black">{trendList.length}</strong>개의 유행 항목 (Git 시드 연동)
             </span>
             <div className="flex items-center gap-2 text-xs">
               <span className="font-bold text-[#171512]/60">정렬:</span>
@@ -195,7 +180,7 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
                     <span className="text-xs font-black text-[#171512]">
                       최근 {days}일 언급:{" "}
                       <strong className="text-sm font-black text-[#171512]">
-                        {item.currentVideoCount.toLocaleString()}개
+                        {item.video_count.toLocaleString()}개
                       </strong>
                     </span>
                     <span className="inline-block rounded-md border-2 border-[#171512] bg-[#F8F3E3] px-2 py-0.5 text-[10px] font-black group-hover:bg-[#FAD85D] transition">
