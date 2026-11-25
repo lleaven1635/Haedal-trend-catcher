@@ -27,7 +27,7 @@ export default async function HomePage() {
               <span className="inline-block border-2 border-[#171512] bg-[#FAD85D] px-2.5 py-0.5 text-xs font-black shadow-[2px_2px_0_#171512] mb-2">
                 Ctrl+Z 트렌드 세이프가드
               </span>
-              <h1 className="text-3xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] break-words">
+              <h1 className="text-2xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] break-keep">
                 늙크크 방지 시스템
               </h1>
               <p className="mt-1.5 text-xs sm:text-sm font-bold text-[#171512]/75">

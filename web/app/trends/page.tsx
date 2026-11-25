@@ -42,8 +42,8 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
             <span className="inline-block border-2 border-[#171512] bg-[#FAD85D] px-2.5 py-0.5 text-xs font-black shadow-[2px_2px_0_#171512] mb-2">
               카테고리별 유행 탐색
             </span>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] break-words">
-              유행 목록 <span className="text-[#F58D65]">/ 트렌드 랭킹</span>
+            <h1 className="text-2xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] break-keep">
+              유행 목록 <span className="text-[#F58D65] inline-block">/ 트렌드 랭킹</span>
             </h1>
             <p className="mt-2 text-xs sm:text-sm font-bold text-[#171512]/75">
               YouTube 언급 영상 수와 기간(7·14·30일) 필터를 적용해 식어가는 유행과 뜨는 유행을 한눈에 비교하세요.
@@ -104,15 +104,15 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
           </div>
 
           {/* 3. 정렬 옵션 바 (영상 많은 순 / 가나다순) */}
-          <div className="border-t-2 border-[#171512]/10 pt-3 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#171512]/70">
-              총 <strong className="text-[#171512] font-black">{trendList.length}</strong>개의 유행 항목 (Git 시드 연동)
+          <div className="border-t-2 border-[#171512]/10 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs">
+            <span className="font-bold text-[#171512]/70 shrink-0">
+              총 <strong className="text-[#171512] font-black">{trendList.length}</strong>개 유행
             </span>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex items-center gap-2 shrink-0">
               <span className="font-bold text-[#171512]/60">정렬:</span>
               <Link
                 href={`/trends?category=${currentCategory}&days=${days}&sort=popular`}
-                className={`font-black ${
+                className={`font-black transition ${
                   currentSort === "popular"
                     ? "text-[#171512] underline underline-offset-4 decoration-2 decoration-[#FAD85D]"
                     : "text-[#171512]/50 hover:text-[#171512]"
@@ -120,10 +120,10 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
               >
                 영상 많은 순
               </Link>
-              <span className="text-slate-300">|</span>
+              <span className="text-[#171512]/30">|</span>
               <Link
                 href={`/trends?category=${currentCategory}&days=${days}&sort=name`}
-                className={`font-black ${
+                className={`font-black transition ${
                   currentSort === "name"
                     ? "text-[#171512] underline underline-offset-4 decoration-2 decoration-[#FAD85D]"
                     : "text-[#171512]/50 hover:text-[#171512]"
@@ -165,7 +165,7 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
 
                   {/* 카드 텍스트 내용 */}
                   <div className="p-4">
-                    <h3 className="text-xl font-black tracking-[-0.03em] text-[#171512] group-hover:text-[#F58D65] transition truncate">
+                    <h3 className="text-xl font-black tracking-[-0.03em] text-[#171512] group-hover:text-[#F58D65] transition truncate break-keep">
                       {item.name}
                     </h3>
                     <p className="mt-1.5 text-xs font-bold text-[#171512]/70 line-clamp-2 leading-relaxed break-words">
