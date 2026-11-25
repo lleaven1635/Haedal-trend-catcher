@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTrendsListFromSeed } from "@/lib/seedTrends";
+import { getTrendsList } from "@/lib/trends";
 import StageBadge from "@/components/StageBadge";
 import TrendImage from "@/components/TrendImage";
 
@@ -22,8 +22,8 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
     : 7;
   const currentSort = params.sort || "popular"; // "popular" | "name"
 
-  // Git에 등록된 seed.json 유행 데이터와 연동
-  const trendList = getTrendsListFromSeed(currentCategory, days, currentSort);
+  // Supabase DB(item_display + item_counts)와 연동
+  const trendList = await getTrendsList(currentCategory, days, currentSort);
 
   return (
     <main className="min-h-screen bg-[#F8F3E3] px-4 py-6 text-[#171512] sm:px-6 sm:py-8 lg:px-8">
@@ -67,11 +67,10 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
                   <Link
                     key={cat.id}
                     href={`/trends?category=${cat.id}&days=${days}&sort=${currentSort}`}
-                    className={`rounded-lg border-2 border-[#171512] px-3.5 py-1.5 text-xs font-black transition ${
-                      active
+                    className={`rounded-lg border-2 border-[#171512] px-3.5 py-1.5 text-xs font-black transition ${active
                         ? "bg-[#FAD85D] shadow-[2px_2px_0_#171512]"
                         : "bg-[#F8F3E3] text-[#171512]/80 hover:bg-[#FAD85D]/40"
-                    }`}
+                      }`}
                   >
                     {cat.label}
                   </Link>
@@ -89,11 +88,10 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
                     <Link
                       key={d}
                       href={`/trends?category=${currentCategory}&days=${d}&sort=${currentSort}`}
-                      className={`rounded-lg border-2 border-[#171512] px-2.5 py-1 text-xs font-black transition ${
-                        active
+                      className={`rounded-lg border-2 border-[#171512] px-2.5 py-1 text-xs font-black transition ${active
                           ? "bg-[#171512] text-white shadow-[2px_2px_0_#FAD85D]"
                           : "bg-white text-[#171512] hover:bg-[#F8F3E3]"
-                      }`}
+                        }`}
                     >
                       최근 {d}일
                     </Link>
@@ -112,22 +110,20 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
               <span className="font-bold text-[#171512]/60">정렬:</span>
               <Link
                 href={`/trends?category=${currentCategory}&days=${days}&sort=popular`}
-                className={`font-black transition ${
-                  currentSort === "popular"
+                className={`font-black transition ${currentSort === "popular"
                     ? "text-[#171512] underline underline-offset-4 decoration-2 decoration-[#FAD85D]"
                     : "text-[#171512]/50 hover:text-[#171512]"
-                }`}
+                  }`}
               >
                 영상 많은 순
               </Link>
               <span className="text-[#171512]/30">|</span>
               <Link
                 href={`/trends?category=${currentCategory}&days=${days}&sort=name`}
-                className={`font-black transition ${
-                  currentSort === "name"
+                className={`font-black transition ${currentSort === "name"
                     ? "text-[#171512] underline underline-offset-4 decoration-2 decoration-[#FAD85D]"
                     : "text-[#171512]/50 hover:text-[#171512]"
-                }`}
+                  }`}
               >
                 이름순
               </Link>

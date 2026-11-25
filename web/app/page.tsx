@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { ItemDisplay } from "@/lib/types";
 import {
-  getFeaturedTrendFromSeed,
-  getCoolingTrendsFromSeed,
+  getFeaturedTrend,
+  getCoolingTrends,
   formatGrowthRate,
-} from "@/lib/seedTrends";
+} from "@/lib/trends";
 import StageBadge from "@/components/StageBadge";
 import TrendImage from "@/components/TrendImage";
 
 export const revalidate = 60; // 1분 캐시 갱신
 
 export default async function HomePage() {
-  // Git에 등록된 시드 데이터(data/seed.json)와 직접 연동
-  const featuredItem: ItemDisplay | null = getFeaturedTrendFromSeed();
-  const coolingItems: ItemDisplay[] = getCoolingTrendsFromSeed(5);
+  // Supabase item_display 뷰와 연동
+  const [featuredItem, coolingItems]: [ItemDisplay | null, ItemDisplay[]] =
+    await Promise.all([getFeaturedTrend(), getCoolingTrends(5)]);
 
   const growthInfo = featuredItem ? formatGrowthRate(featuredItem.growth_rate) : null;
 
