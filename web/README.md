@@ -116,8 +116,8 @@ const { data: videos } = await supabase
 
 | 기능 | 테이블·컬럼 |
 |---|---|
-| 후보 승인/거절 | `items.status` = `approved` / `rejected`. 후보는 `status = 'candidate'`, `created_at` 최신순 |
-| 단계 덮어쓰기 + 이유 | `stages.override_stage`, `override_reason`. 덮어쓰기 해제는 `override_stage = null` |
+| 단계 덮어쓰기 + 이유 | `stages.override_stage` = `rising` / `hot` / `cooling`, `override_reason`. 덮어쓰기 해제는 `override_stage = null` |
+| 항목 숨기기 | `items.status = 'rejected'` (다시 보이기는 `approved`). 수집기가 새 항목을 `approved`로 바로 넣으므로 승인 단계는 없음 |
 | 홈 대표 고정 | `stages.is_featured` (한 번에 1개만 true로 유지) |
 | 설명·대표 이미지 수정 | `items.description`, `items.image_url` |
 | 검토 필요 목록 | `stages.needs_review = true` |
@@ -127,16 +127,16 @@ const { data: videos } = await supabase
 관리 화면 쓰기 예시 (API 라우트, 서버에서만 실행):
 
 ```ts
-// app/api/admin/approve/route.ts
+// app/api/admin/stage/route.ts
 import { createClient } from "@supabase/supabase-js";
 
 export async function POST(req: Request) {
   if (req.headers.get("x-admin-password") !== process.env.ADMIN_PASSWORD) {
     return new Response("unauthorized", { status: 401 });
   }
-  const { id } = await req.json();
+  const { id, stage } = await req.json(); // stage: rising | hot | cooling | null(해제)
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  await admin.from("items").update({ status: "approved" }).eq("id", id);
+  await admin.from("stages").upsert({ item_id: id, override_stage: stage }, { onConflict: "item_id" });
   return Response.json({ ok: true });
 }
 ```

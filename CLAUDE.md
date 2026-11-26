@@ -21,7 +21,6 @@
 Haedal/
 ├─ CLAUDE.md                  # 프로젝트 전체 기준 (이 파일)
 ├─ db/schema.sql              # DB 정의 원본 (테이블·인덱스·view·함수·RLS)
-├─ data/seed.json             # 시연용 항목 10~20개 (사람이 확인한 값)
 ├─ collector/                 # 하루 1회 배치 (Python)
 │  ├─ main.py                 # 진입점: youtube → extract → judge → describe
 │  ├─ db.py                   # Supabase 클라이언트 (service role 키)
@@ -30,7 +29,6 @@ Haedal/
 │  ├─ judge.py                # 단계 판정
 │  ├─ describe.py             # 한 줄 설명 LLM 초안
 │  ├─ naver.py                # (선택) 네이버 검색 추이
-│  ├─ load_seed.py            # seed.json → DB (수동 1회)
 │  └─ requirements.txt
 ├─ web/                       # Next.js (웹 팀이 구성)
 │  └─ README.md               # 웹이 읽을 곳, 화면별 쿼리, 키 사용 규칙
@@ -61,8 +59,8 @@ Haedal/
 - 관련 영상 3개: 제목, 썸네일, 링크 (조회수순)
 
 ### 관리 화면 (팀 내부용)
-- 수집된 후보 승인/거절
-- 단계 수동 덮어쓰기 + 이유
+- 단계 수동 덮어쓰기 (뜨는 중 / 한창 / 식는 중) + 이유
+- 엉뚱한 항목 숨기기 (`rejected`)
 - 홈 대표 고정 (`is_featured`)
 - 한 줄 설명·대표 이미지 수정
 - `needs_review = true` 항목 목록
@@ -114,7 +112,7 @@ stages ───┘
    - 태그·조회수는 검색 결과에 없어서 필요
 3. **이름 추출** LLM에 제목·태그 전달 → 음식·노래 이름 추출
    - 기존 `items.name`, `aliases.alias`와 대조해서 같은 것이면 기존 항목에 연결
-   - 새 이름은 `status='candidate'`로 저장 → 관리 화면에서 사람이 승인
+   - 새 이름은 `status='approved'`로 바로 저장 (사람 승인 없음). 엉뚱한 이름은 관리 화면에서 `rejected`로 숨김
    - 제목에 "광고", "협찬", "유료광고" 포함 시 제외
 4. **단계 판정** (`judge.py`)
 5. **설명 초안** 설명이 비어 있는 승인 항목에 LLM으로 한 줄 설명 생성 → 사람 검수
@@ -183,10 +181,10 @@ stages ───┘
 
 ### DB·데이터 쪽 (2명)
 
-1. **스키마 적용**: `db/schema.sql`을 Supabase에 적용, `seed.json` 10~20개 입력 (영상도 몇 개씩 연결). 웹이 바로 쓸 수 있게 가장 먼저
+1. **스키마 적용**: `db/schema.sql`을 Supabase에 적용, `seed.json` 10~20개 입력 (영상도 몇 개씩 연결). 웹이 바로 쓸 수 있게 가장 먼저 (완료. 실제 데이터가 쌓여 시드 파일·데이터는 삭제함)
 2. **LLM 이름 추출 품질 확인**: 수집기보다 먼저, 영상 제목 몇십 개를 손으로 모아 추출이 잘 되는지 확인
 3. **YouTube 수집기**: 검색 → 상세 조회 → `videos` 저장. 손으로 한 번 실행해서 확인
-4. **추출 연결**: 수집한 영상에서 이름 추출 → `items`(후보) + `item_videos` 저장, 동의어 대조
+4. **추출 연결**: 수집한 영상에서 이름 추출 → `items` + `item_videos` 저장, 동의어 대조
 5. **단계 판정**: 채널 수 집계, `growth_rate`, `pending` 처리 → `stages` 저장
 6. **자동 실행**: GitHub Actions로 하루 1회, 키는 Secrets에
 7. **한 줄 설명 초안**
@@ -200,7 +198,7 @@ stages ───┘
 | | A: 수집·판정 | B: 추출·설명 |
 |---|---|---|
 | 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml`, `naver.py` | `extract.py`, `describe.py`, `llm.py`, `collector/prompts/` |
-| 쓰는 테이블 | `videos`(태그 포함), `stages` | `items`(후보), `aliases`, `item_videos`, `extractions`, `items.description` |
+| 쓰는 테이블 | `videos`(태그 포함), `stages` | `items`, `aliases`, `item_videos`, `extractions`, `items.description` |
 | 키 | YouTube API 키 | LLM API 키 |
 | 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
 | 브랜치 (모듈마다 하나) | `feat/collector-youtube`, `feat/collector-judge`, `feat/collector-main` | `feat/collector-extract`, `feat/collector-describe` |
@@ -208,7 +206,7 @@ stages ───┘
 약속:
 - 모든 모듈은 `run(db)` 함수 하나를 공개한다 (`db` = `collector/db.py`의 `get_client()`). `main.py`(A)는 `youtube.run → extract.run → judge.run → describe.run` 순서로 부르기만 한다
 - 공용 파일(`db.py`, `requirements.txt`, `.env.example`)은 한 줄 추가 정도만, 고치면 상대에게 알린다
-- 함께 할 일: 판정 기준 조정(8단계), 시드 영상 정리 시점
+- 함께 할 일: 판정 기준 조정(8단계)
 - 테이블 단위로 나뉜다: A는 `videos`·`stages`만, B는 위 B 테이블만 쓴다 (서로 읽기는 OK)
 - A는 상세 조회 때 `snippet.tags`를 `videos.tags`에 저장한다 (음악 가수 정보가 태그에만 있음)
 
@@ -220,7 +218,7 @@ stages ───┘
    - C: 홈 → 목록 (카테고리 필터 → 기간 선택)
    - D: 상세 (기본 정보 → 관련 영상 → 날짜별 그래프)
 4. **집계 연결**: 기간별·날짜별 영상 수는 DB 함수(`item_counts`, `item_daily_counts`) 호출
-5. **관리 화면**: 후보 승인, 단계 덮어쓰기, 대표 고정, 설명·이미지 수정
+5. **관리 화면**: 단계 덮어쓰기, 항목 숨기기, 대표 고정, 설명·이미지 수정
 6. **실제 데이터 연결**: 시드 대신 수집 데이터로 확인, 빈 값·이상한 값 처리
 7. **추가 기능 하나**: 대화 치트시트 또는 진단 퀴즈
 8. **디자인 다듬기**
@@ -228,7 +226,7 @@ stages ───┘
 ### 서로 기다리는 지점
 
 - 웹은 준비 단계의 시드 데이터만 있으면 병렬 개발 내내 데이터 쪽을 기다리지 않음
-- 데이터 쪽은 관리 화면이 있어야 후보 승인 가능. 늦어지면 그동안 Supabase 대시보드에서 직접 수정
+- 새 항목은 자동으로 웹에 보이므로 관리 화면이 없어도 데이터는 흐름. 단계 덮어쓰기·숨기기는 그동안 Supabase 대시보드에서 직접 수정
 - 병렬 개발 체크포인트가 밀리면 추가 기능을 빼고, 그래도 밀리면 네이버를 뺌
 
 ### 작업 규칙
