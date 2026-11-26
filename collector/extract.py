@@ -74,9 +74,10 @@ def select_all(make_query):
 
 
 def extract_names(videos):
-    """[{video_id, title, tags}] → {video_id: [ {name, category, aliases, generic}, ... ]}"""
+    """[{video_id, title, tags, channel_title}] → {video_id: [ {name, category, aliases, generic}, ... ]}"""
     template = PROMPT_PATH.read_text(encoding="utf-8")
-    payload = [{"video_id": v["video_id"], "title": v["title"], "tags": (v.get("tags") or [])[:15]} for v in videos]
+    payload = [{"video_id": v["video_id"], "title": v["title"], "channel": v.get("channel_title") or "",
+                "tags": (v.get("tags") or [])[:15]} for v in videos]
     prompt = template.replace("{videos}", json.dumps(payload, ensure_ascii=False))
     results = generate_json(prompt, SCHEMA)["results"]
     wanted = {v["video_id"] for v in videos}
@@ -130,7 +131,7 @@ def pending_videos(db, limit):
     """extractions에 없는 영상 (최근 게시순)"""
     done = {r["video_id"] for r in select_all(lambda: db.table("extractions").select("video_id"))}
     videos = select_all(
-        lambda: db.table("videos").select("video_id,title,tags,published_at")
+        lambda: db.table("videos").select("video_id,title,channel_title,tags,published_at")
         .order("published_at", desc=True)
     )
     return [v for v in videos if v["video_id"] not in done][:limit]
