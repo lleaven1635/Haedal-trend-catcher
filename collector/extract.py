@@ -1,9 +1,10 @@
-"""LLM으로 영상 제목·태그에서 음식·노래 이름 추출 → items(후보) + aliases + item_videos 저장 (B 담당).
+"""LLM으로 영상 제목·태그에서 음식·노래 이름 추출 → items + aliases + item_videos 저장 (B 담당).
 
-- 처리 대상: extractions에 없는 영상 (시드 영상 seed% 제외)
+- 처리 대상: extractions에 없는 영상
 - 제목에 "광고", "협찬", "유료광고"가 있으면 LLM에 보내지 않고 처리 완료로만 표시
 - 기존 items.name, aliases.alias와 띄어쓰기·대소문자 무시하고 대조 → 같으면 기존 항목에 연결
-- 새 이름은 status='candidate'로 저장 (관리 화면에서 승인). generic(늘 먹는 일반 음식)은 저장 안 함
+- 새 이름은 status='approved'로 바로 저장 (사람 승인 없이 웹에 보임, 엉뚱한 이름은 관리 화면에서 rejected로 숨김)
+  generic(늘 먹는 일반 음식)은 저장 안 함
 - 배치마다 extractions에 기록하므로 중간에 멈춰도 다음 실행 때 이어서 처리
 
 실행: python3 -m collector.extract [--limit N] [--dry-run]
@@ -102,7 +103,7 @@ class NameIndex:
         return None
 
     def resolve(self, entry, dry_run=False):
-        """이름 하나 → item_id (없으면 후보로 새로 만듦). dry_run이면 새 항목은 None"""
+        """이름 하나 → item_id (없으면 새로 만듦). dry_run이면 새 항목은 None"""
         name = entry["name"].strip()
         aliases = [a.strip() for a in entry["aliases"] if a.strip() and normalize(a) != normalize(name)]
         item_id = self.find(name, aliases)
@@ -110,7 +111,7 @@ class NameIndex:
             if dry_run:
                 return None
             item_id = self.db.table("items").insert(
-                {"name": name, "category": entry["category"], "status": "candidate"}
+                {"name": name, "category": entry["category"], "status": "approved"}
             ).execute().data[0]["id"]
             self.key_to_id[normalize(name)] = item_id
             self.created += 1
@@ -126,11 +127,11 @@ class NameIndex:
 
 
 def pending_videos(db, limit):
-    """extractions에 없는 실제 영상 (최근 게시순)"""
+    """extractions에 없는 영상 (최근 게시순)"""
     done = {r["video_id"] for r in select_all(lambda: db.table("extractions").select("video_id"))}
     videos = select_all(
         lambda: db.table("videos").select("video_id,title,tags,published_at")
-        .not_.like("video_id", "seed%").order("published_at", desc=True)
+        .order("published_at", desc=True)
     )
     return [v for v in videos if v["video_id"] not in done][:limit]
 
