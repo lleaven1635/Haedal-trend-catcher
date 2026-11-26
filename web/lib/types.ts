@@ -48,29 +48,39 @@ export type CollectionQueryResult<T> =
   | { status: "empty"; data: [] }
   | { status: "error"; data: null; message: string };
 
+/**
+ * V2 Neo-brutalism 디자인 토큰 기반 단계 설정
+ */
 export const STAGE_CONFIG: Record<
   Stage,
-  { label: string; badgeClass: string; icon: string }
+  { label: string; badgeClass: string; textClass: string; icon: string; description: string }
 > = {
   rising: {
     label: "뜨는 중",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    badgeClass: "bg-[#C9EA70] text-[#171512] border-2 border-[#171512]",
+    textClass: "text-[#C9EA70]",
     icon: "🌱",
+    description: "언급량이 늘어나며 주목받고 있는 유행입니다.",
   },
   hot: {
     label: "한창",
-    badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
+    badgeClass: "bg-[#FAD85D] text-[#171512] border-2 border-[#171512]",
+    textClass: "text-[#FAD85D]",
     icon: "🔥",
+    description: "지금 가장 활발하게 언급되고 있는 유행입니다.",
   },
   cooling: {
     label: "식는 중",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+    badgeClass: "bg-[#F58D65] text-[#171512] border-2 border-[#171512]",
+    textClass: "text-[#F58D65]",
     icon: "🍂",
+    description: "언급량이 줄어들고 있어 확인이 필요한 유행입니다.",
   },
   pending: {
     label: "판단 보류",
-    badgeClass: "bg-gray-100 text-gray-700 border-gray-200",
+    badgeClass: "bg-[#B9A9ED] text-[#171512] border-2 border-[#171512]",
+    textClass: "text-[#B9A9ED]",
     icon: "⏳",
+    description: "현재 수집된 데이터만으로는 단계를 판단하기 어렵습니다.",
   },
 };
-

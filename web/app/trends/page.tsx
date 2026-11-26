@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
-import { ItemDisplay, ItemCount, ItemWithCount } from "@/lib/types";
-import { getDateRange } from "@/lib/date";
+import { getTrendsList } from "@/lib/trends";
 import StageBadge from "@/components/StageBadge";
+import TrendImage from "@/components/TrendImage";
 
 interface TrendsPageProps {
   searchParams: Promise<{
     category?: string;
     days?: string;
+    sort?: string;
   }>;
 }
 
@@ -17,175 +17,182 @@ export default async function TrendsPage({ searchParams }: TrendsPageProps) {
   const params = await searchParams;
   const currentCategory = params.category || "all";
   const currentDays = parseInt(params.days || "7", 10);
-  const days = [7, 14, 30].includes(currentDays) ? currentDays : 7;
+  const days: 7 | 14 | 30 = [7, 14, 30].includes(currentDays as 7 | 14 | 30)
+    ? (currentDays as 7 | 14 | 30)
+    : 7;
+  const currentSort = params.sort || "popular"; // "popular" | "name"
 
-  // 1. 기간 계산 (한국 시간 기준)
-  const { from: p_from, to: p_to } = getDateRange(days);
-
-  // 2. item_display 조회 (카테고리 필터)
-  let itemsQuery = supabase.from("item_display").select("*");
-  if (currentCategory === "food" || currentCategory === "music") {
-    itemsQuery = itemsQuery.eq("category", currentCategory);
-  }
-
-  const [itemsRes, countsRes] = await Promise.all([
-    itemsQuery,
-    supabase.rpc("item_counts", { p_from, p_to }),
-  ]);
-
-  const items: ItemDisplay[] = (itemsRes.data as ItemDisplay[]) || [];
-  const counts: ItemCount[] = (countsRes.data as ItemCount[]) || [];
-
-  // 3. counts 매핑 (item_id -> video_count)
-  const countMap = new Map<number, number>();
-  for (const c of counts) {
-    countMap.set(c.item_id, c.video_count);
-  }
-
-  // 4. item_display + item_counts 결합 및 정렬 (영상 수 내림차순)
-  const trendList: ItemWithCount[] = items.map((item) => ({
-    ...item,
-    video_count: countMap.get(item.id) || 0,
-  }));
-
-  trendList.sort((a, b) => b.video_count - a.video_count);
+  // Supabase DB(item_display + item_counts)와 연동
+  const trendList = await getTrendsList(currentCategory, days, currentSort);
 
   return (
-    <main className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
-      {/* 헤더 */}
-      <header className="mb-8">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="text-sm font-medium text-slate-500 hover:text-slate-800 transition"
-          >
-            ← 홈으로
-          </Link>
-        </div>
-        <h1 className="text-3xl font-extrabold text-slate-900 mt-2">유행 목록</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          YouTube 최근 언급 영상 수 기준 유행 트렌드 및 단계별 현황
-        </p>
-      </header>
+    <main className="min-h-screen bg-[#F8F3E3] px-4 py-6 text-[#171512] sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl min-w-0">
+        {/* 상단 네비게이션 & 헤더 */}
+        <header className="mb-6">
+          <nav className="mb-4">
+            <Link
+              href="/"
+              className="inline-flex items-center rounded-lg border-2 border-[#171512] bg-white px-3 py-1.5 text-xs font-black shadow-[2px_2px_0_#171512] transition hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]"
+            >
+              ← 홈으로
+            </Link>
+          </nav>
+          <div className="rounded-2xl border-2 border-[#171512] bg-white p-5 sm:p-6 shadow-[6px_6px_0_#171512]">
+            <span className="inline-block border-2 border-[#171512] bg-[#FAD85D] px-2.5 py-0.5 text-xs font-black shadow-[2px_2px_0_#171512] mb-2">
+              카테고리별 유행 탐색
+            </span>
+            <h1 className="text-2xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] break-keep">
+              유행 목록 <span className="text-[#F58D65] inline-block">/ 트렌드 랭킹</span>
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm font-bold text-[#171512]/75">
+              YouTube 언급 영상 수와 기간(7·14·30일) 필터를 적용해 식어가는 유행과 뜨는 유행을 한눈에 비교하세요.
+            </p>
+          </div>
+        </header>
 
-      {/* 필터 바 */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* 카테고리 필터 */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-          <Link
-            href={`/trends?category=all&days=${days}`}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              currentCategory === "all"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            전체
-          </Link>
-          <Link
-            href={`/trends?category=food&days=${days}`}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              currentCategory === "food"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            음식 🍔
-          </Link>
-          <Link
-            href={`/trends?category=music&days=${days}`}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              currentCategory === "music"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            음악 🎵
-          </Link>
-        </div>
+        {/* 필터 & 정렬 컨트롤 바 */}
+        <section className="mb-6 rounded-2xl border-2 border-[#171512] bg-white p-4 shadow-[6px_6px_0_#171512] flex flex-col gap-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* 1. 카테고리 탭 (전체 / 음식 / 음악) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-black text-[#171512] shrink-0">분류:</span>
+              {[
+                { id: "all", label: "전체 유행" },
+                { id: "food", label: "음식 🍔" },
+                { id: "music", label: "음악 🎵" },
+              ].map((cat) => {
+                const active = currentCategory === cat.id;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={`/trends?category=${cat.id}&days=${days}&sort=${currentSort}`}
+                    className={`rounded-lg border-2 border-[#171512] px-3.5 py-1.5 text-xs font-black transition ${active
+                        ? "bg-[#FAD85D] shadow-[2px_2px_0_#171512]"
+                        : "bg-[#F8F3E3] text-[#171512]/80 hover:bg-[#FAD85D]/40"
+                      }`}
+                  >
+                    {cat.label}
+                  </Link>
+                );
+              })}
+            </div>
 
-        {/* 기간 필터 */}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-500 font-medium">집계 기간:</span>
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            {[7, 14, 30].map((d) => (
+            {/* 2. 기간 선택 (최근 7일 / 14일 / 30일) */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-black text-[#171512] shrink-0">언급 기간:</span>
+              <div className="flex items-center gap-1.5">
+                {[7, 14, 30].map((d) => {
+                  const active = days === d;
+                  return (
+                    <Link
+                      key={d}
+                      href={`/trends?category=${currentCategory}&days=${d}&sort=${currentSort}`}
+                      className={`rounded-lg border-2 border-[#171512] px-2.5 py-1 text-xs font-black transition ${active
+                          ? "bg-[#171512] text-white shadow-[2px_2px_0_#FAD85D]"
+                          : "bg-white text-[#171512] hover:bg-[#F8F3E3]"
+                        }`}
+                    >
+                      최근 {d}일
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* 3. 정렬 옵션 바 (영상 많은 순 / 가나다순) */}
+          <div className="border-t-2 border-[#171512]/10 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs">
+            <span className="font-bold text-[#171512]/70 shrink-0">
+              총 <strong className="text-[#171512] font-black">{trendList.length}</strong>개 유행
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="font-bold text-[#171512]/60">정렬:</span>
               <Link
-                key={d}
-                href={`/trends?category=${currentCategory}&days=${d}`}
-                className={`px-2.5 py-1 rounded-md font-medium transition ${
-                  days === d
-                    ? "bg-white text-slate-900 shadow-sm font-semibold"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                href={`/trends?category=${currentCategory}&days=${days}&sort=popular`}
+                className={`font-black transition ${currentSort === "popular"
+                    ? "text-[#171512] underline underline-offset-4 decoration-2 decoration-[#FAD85D]"
+                    : "text-[#171512]/50 hover:text-[#171512]"
+                  }`}
               >
-                최근 {d}일
+                영상 많은 순
+              </Link>
+              <span className="text-[#171512]/30">|</span>
+              <Link
+                href={`/trends?category=${currentCategory}&days=${days}&sort=name`}
+                className={`font-black transition ${currentSort === "name"
+                    ? "text-[#171512] underline underline-offset-4 decoration-2 decoration-[#FAD85D]"
+                    : "text-[#171512]/50 hover:text-[#171512]"
+                  }`}
+              >
+                이름순
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 유행 카드 그리드 리스트 */}
+        {trendList.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {trendList.map((item) => (
+              <Link
+                key={item.id}
+                href={`/trends/${item.id}`}
+                className="group rounded-2xl border-2 border-[#171512] bg-white overflow-hidden shadow-[4px_4px_0_#171512] transition hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]"
+              >
+                <div>
+                  {/* 카드 썸네일 (TrendImage 안전 폴백 컴포넌트) */}
+                  <div className="relative aspect-[4/3] w-full border-b-2 border-[#171512] bg-[#FAD85D] overflow-hidden">
+                    <TrendImage
+                      src={item.image_url}
+                      alt={item.name}
+                      aspectRatio="aspect-[4/3]"
+                      className="border-none rounded-none"
+                    />
+                    <div className="absolute top-2.5 left-2.5">
+                      <span className="border-2 border-[#171512] bg-[#B9A9ED] px-2 py-0.5 text-[10px] font-black shadow-[1px_1px_0_#171512]">
+                        {item.category === "food" ? "음식" : "음악"}
+                      </span>
+                    </div>
+                    <div className="absolute top-2.5 right-2.5">
+                      <StageBadge stage={item.stage} />
+                    </div>
+                  </div>
+
+                  {/* 카드 텍스트 내용 */}
+                  <div className="p-4">
+                    <h3 className="text-xl font-black tracking-[-0.03em] text-[#171512] group-hover:text-[#F58D65] transition truncate break-keep">
+                      {item.name}
+                    </h3>
+                    <p className="mt-1.5 text-xs font-bold text-[#171512]/70 line-clamp-2 leading-relaxed break-words">
+                      {item.description || "등록된 한 줄 설명이 없습니다."}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 카드 하단 메트릭 및 링크 */}
+                <div className="p-4 pt-0">
+                  <div className="border-t-2 border-[#171512]/10 pt-3 flex items-center justify-between">
+                    <span className="text-xs font-black text-[#171512]">
+                      최근 {days}일 언급:{" "}
+                      <strong className="text-sm font-black text-[#171512]">
+                        {item.video_count.toLocaleString()}개
+                      </strong>
+                    </span>
+                    <span className="inline-block rounded-md border-2 border-[#171512] bg-[#F8F3E3] px-2 py-0.5 text-[10px] font-black group-hover:bg-[#FAD85D] transition">
+                      상세 보기 →
+                    </span>
+                  </div>
+                </div>
               </Link>
             ))}
           </div>
-        </div>
+        ) : (
+          <div className="rounded-2xl border-2 border-dashed border-[#171512] bg-white p-12 text-center text-sm font-bold text-[#171512]/70 shadow-[4px_4px_0_#171512]">
+            선택한 조건에 해당하는 유행 항목이 없습니다.
+          </div>
+        )}
       </div>
-
-      {/* 목록 리스트 */}
-      {trendList.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {trendList.map((item) => (
-            <Link
-              key={item.id}
-              href={`/trends/${item.id}`}
-              className="group bg-white border border-slate-200 rounded-2xl overflow-hidden hover:border-slate-300 hover:shadow-md transition flex flex-col"
-            >
-              <div className="relative w-full h-44 bg-slate-100 overflow-hidden">
-                {item.image_url ? (
-                  <img
-                    src={item.image_url}
-                    alt={item.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
-                    이미지 없음
-                  </div>
-                )}
-                <div className="absolute top-3 left-3 flex gap-1">
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-black/60 text-white backdrop-blur-sm">
-                    {item.category === "food" ? "음식" : "음악"}
-                  </span>
-                </div>
-                <div className="absolute top-3 right-3">
-                  <StageBadge stage={item.stage} />
-                </div>
-              </div>
-
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="font-bold text-slate-900 text-lg group-hover:text-blue-600 transition truncate">
-                    {item.name}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 line-clamp-2">
-                    {item.description || "설명이 등록되지 않은 유행 항목입니다."}
-                  </p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">
-                    언급 영상:{" "}
-                    <strong className="text-slate-900 font-bold">
-                      {item.video_count.toLocaleString()}건
-                    </strong>
-                  </span>
-                  <span className="text-blue-600 font-medium group-hover:translate-x-0.5 transition">
-                    상세보기 →
-                  </span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div className="p-12 text-center bg-white border rounded-2xl text-slate-500">
-          선택한 조건에 해당하는 유행 항목이 없습니다.
-        </div>
-      )}
     </main>
   );
 }

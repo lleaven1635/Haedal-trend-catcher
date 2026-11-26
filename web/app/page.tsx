@@ -1,178 +1,175 @@
 import Link from "next/link";
-import Image from "next/image";
-import { supabase } from "@/lib/supabase";
 import { ItemDisplay } from "@/lib/types";
+import {
+  getFeaturedTrend,
+  getCoolingTrends,
+  formatGrowthRate,
+} from "@/lib/trends";
 import StageBadge from "@/components/StageBadge";
+import TrendImage from "@/components/TrendImage";
 
 export const revalidate = 60; // 1분 캐시 갱신
 
 export default async function HomePage() {
-  // 1. 이번 주 가장 뜨는 유행 1개 조회
-  // 우선순위: is_featured = true -> 없으면 stage = 'rising' 중 growth_rate 최대 1개
-  let featuredItem: ItemDisplay | null = null;
+  // Supabase item_display 뷰와 연동
+  const [featuredItem, coolingItems]: [ItemDisplay | null, ItemDisplay[]] =
+    await Promise.all([getFeaturedTrend(), getCoolingTrends(5)]);
 
-  try {
-    const { data: featuredData } = await supabase
-      .from("item_display")
-      .select("*")
-      .eq("is_featured", true)
-      .limit(1);
-
-    if (featuredData && featuredData.length > 0) {
-      featuredItem = featuredData[0] as ItemDisplay;
-    } else {
-      const { data: risingData } = await supabase
-        .from("item_display")
-        .select("*")
-        .eq("stage", "rising")
-        .order("growth_rate", { ascending: false, nullsFirst: false })
-        .limit(1);
-
-      if (risingData && risingData.length > 0) {
-        featuredItem = risingData[0] as ItemDisplay;
-      }
-    }
-  } catch (err) {
-    console.error("대표 유행 조회 실패:", err);
-  }
-
-  // 2. 끝물 경보 목록 조회 (stage = 'cooling' 최대 5개)
-  let coolingItems: ItemDisplay[] = [];
-  try {
-    const { data: coolingData } = await supabase
-      .from("item_display")
-      .select("*")
-      .eq("stage", "cooling")
-      .limit(5);
-
-    if (coolingData) {
-      coolingItems = coolingData as ItemDisplay[];
-    }
-  } catch (err) {
-    console.error("끝물 경보 조회 실패:", err);
-  }
+  const growthInfo = featuredItem ? formatGrowthRate(featuredItem.growth_rate) : null;
 
   return (
-    <main className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
-      <header className="mb-10 text-center sm:text-left border-b pb-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-              늙크크 방지 시스템
-            </h1>
-            <p className="mt-2 text-sm sm:text-base text-slate-600">
-              &ldquo;끝난 유행 꺼내 민망해지는 실수&rdquo;를 방지하는 최신 유행 판정 서비스
-            </p>
+    <main className="min-h-screen bg-[#F8F3E3] px-4 py-6 text-[#171512] sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl min-w-0">
+        {/* 상단 헤더 */}
+        <header className="mb-6 rounded-2xl border-2 border-[#171512] bg-white p-5 sm:p-6 shadow-[6px_6px_0_#171512]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="min-w-0">
+              <span className="inline-block border-2 border-[#171512] bg-[#FAD85D] px-2.5 py-0.5 text-xs font-black shadow-[2px_2px_0_#171512] mb-2">
+                Ctrl+Z 트렌드 세이프가드
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] break-keep">
+                늙크크 방지 시스템
+              </h1>
+              <p className="mt-1.5 text-xs sm:text-sm font-bold text-[#171512]/75">
+                &ldquo;끝난 유행 꺼내 민망해지는 실수&rdquo;를 막아주는 실시간 유행 진단기
+              </p>
+            </div>
+            <Link
+              href="/trends"
+              className="inline-flex items-center justify-center rounded-xl border-2 border-[#171512] bg-[#171512] px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-black text-white shadow-[3px_3px_0_#FAD85D] transition hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]"
+            >
+              유행 목록 전체보기 →
+            </Link>
           </div>
-          <Link
-            href="/trends"
-            className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition"
-          >
-            유행 목록 전체보기 →
-          </Link>
-        </div>
-      </header>
+        </header>
 
-      <section className="space-y-8">
-        {/* 이번 주 가장 뜨는 유행 */}
-        <div>
-          <div className="flex items-center gap-2 mb-4">
-            <h2 className="text-xl font-bold text-slate-900">🔥 이번 주 대표 유행</h2>
-            <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-              실시간 분석
+        {/* 1. 이번 주 대표 유행 (V2 메인 하이라이트) */}
+        <section className="mb-8">
+          <div className="flex items-center justify-between mb-3 px-1">
+            <h2 className="text-xl sm:text-2xl font-black tracking-[-0.03em] flex items-center gap-1.5">
+              <span>🔥 이번 주 대표 유행</span>
+            </h2>
+            <span className="border-2 border-[#171512] bg-[#C9EA70] px-2.5 py-0.5 text-[11px] font-black shadow-[2px_2px_0_#171512]">
+              실시간 1위
             </span>
           </div>
 
           {featuredItem ? (
             <Link
               href={`/trends/${featuredItem.id}`}
-              className="group block bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md hover:border-slate-300 transition"
+              className="group block rounded-2xl border-2 border-[#171512] bg-white p-5 sm:p-6 shadow-[6px_6px_0_#171512] transition hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0_#171512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]"
             >
-              <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
-                <div className="relative w-full sm:w-44 h-44 rounded-xl overflow-hidden bg-slate-100 flex-shrink-0">
-                  {featuredItem.image_url ? (
-                    <img
-                      src={featuredItem.image_url}
-                      alt={featuredItem.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-sm">
-                      이미지 준비 중
-                    </div>
-                  )}
+              <div className="flex flex-col md:flex-row gap-5 sm:gap-6 items-start">
+                {/* 대표 이미지 (폴백 지원 컴포넌트) */}
+                <div className="w-full md:w-64 shrink-0">
+                  <TrendImage
+                    src={featuredItem.image_url}
+                    alt={featuredItem.name}
+                    aspectRatio="aspect-[4/3]"
+                  />
                 </div>
 
+                {/* 텍스트 정보 */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                  <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                    <span className="border-2 border-[#171512] bg-[#B9A9ED] px-2.5 py-0.5 text-xs font-black">
                       {featuredItem.category === "food" ? "음식" : "음악"}
                     </span>
                     <StageBadge stage={featuredItem.stage} />
-                    {featuredItem.growth_rate !== null && (
-                      <span className="text-xs text-emerald-600 font-medium">
-                        증가율 +{Math.round(featuredItem.growth_rate * 100)}%
+                    {featuredItem.is_featured && (
+                      <span className="border-2 border-[#171512] bg-[#FAD85D] px-2 py-0.5 text-xs font-black">
+                        대표 선정
                       </span>
                     )}
                   </div>
-                  <h3 className="text-2xl font-bold text-slate-900 group-hover:text-blue-600 transition">
+
+                  <h3 className="text-2xl sm:text-4xl font-black tracking-[-0.04em] text-[#171512] group-hover:text-[#F58D65] transition break-words">
                     {featuredItem.name}
                   </h3>
-                  <p className="mt-2 text-sm text-slate-600 line-clamp-2">
-                    {featuredItem.description || "상세 정보를 확인해보세요."}
+                  <p className="mt-2.5 text-xs sm:text-sm font-bold text-[#171512]/80 leading-relaxed line-clamp-3 break-words">
+                    {featuredItem.description || "등록된 한 줄 설명이 없습니다. 상세 화면에서 데이터 추이를 확인해보세요."}
                   </p>
-                  <div className="mt-4 text-xs text-blue-600 font-medium">
-                    상세 데이터 및 영상 보기 →
+
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t-2 border-[#171512]/10">
+                    {growthInfo && growthInfo.rawPercentage !== null ? (
+                      <span className="text-xs font-black text-[#171512]">
+                        지난주 대비 언급:{" "}
+                        <strong
+                          className={`text-sm font-black ${
+                            growthInfo.isNegative ? "text-[#F58D65]" : "text-[#171512]"
+                          }`}
+                        >
+                          {growthInfo.text}
+                        </strong>
+                      </span>
+                    ) : (
+                      <span className="text-xs font-bold text-[#171512]/60">
+                        언급량 분석 완료
+                      </span>
+                    )}
+                    <span className="inline-flex items-center rounded-lg border-2 border-[#171512] bg-[#FAD85D] px-3 py-1 text-xs font-black shadow-[2px_2px_0_#171512]">
+                      상세 데이터 보기 →
+                    </span>
                   </div>
                 </div>
               </div>
             </Link>
           ) : (
-            <div className="p-8 text-center bg-white border rounded-xl text-slate-500">
-              현재 대표 유행 데이터를 불러오는 중입니다.
+            <div className="rounded-2xl border-2 border-dashed border-[#171512] bg-white p-8 text-center text-sm font-bold text-[#171512]/70 shadow-[4px_4px_0_#171512]">
+              현재 표시할 대표 유행 데이터가 없습니다.
             </div>
           )}
-        </div>
+        </section>
 
-        {/* 끝물 경보 섹션 */}
-        <div>
-          <div className="flex items-center gap-2 mb-4">
-            <h2 className="text-xl font-bold text-slate-900">⚠️ 끝물 경보</h2>
-            <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-              식는 중인 유행
+        {/* 2. 끝물 경보 (식는 중인 유행 3~5개) */}
+        <section>
+          <div className="flex items-center justify-between mb-3 px-1">
+            <h2 className="text-xl sm:text-2xl font-black tracking-[-0.03em] flex items-center gap-1.5">
+              <span>⚠️ 끝물 경보</span>
+              <span className="text-xs sm:text-sm font-bold text-[#F58D65]">/ 식는 중인 유행</span>
+            </h2>
+            <span className="border-2 border-[#171512] bg-[#F58D65] px-2.5 py-0.5 text-[11px] font-black text-[#171512] shadow-[2px_2px_0_#171512]">
+              언급 주의
             </span>
           </div>
 
           {coolingItems.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {coolingItems.map((item) => (
                 <Link
                   key={item.id}
                   href={`/trends/${item.id}`}
-                  className="group bg-white border border-slate-200 rounded-xl p-4 hover:border-amber-300 hover:shadow-sm transition"
+                  className="group rounded-2xl border-2 border-[#171512] bg-white p-4 shadow-[4px_4px_0_#171512] transition hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]"
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-slate-500">
-                      {item.category === "food" ? "음식" : "음악"}
-                    </span>
-                    <StageBadge stage={item.stage} />
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="border-2 border-[#171512] bg-[#B9A9ED] px-2 py-0.5 text-[10px] font-black">
+                        {item.category === "food" ? "음식" : "음악"}
+                      </span>
+                      <StageBadge stage={item.stage} />
+                    </div>
+                    <h4 className="text-lg font-black tracking-[-0.03em] text-[#171512] group-hover:text-[#F58D65] transition truncate">
+                      {item.name}
+                    </h4>
+                    <p className="mt-1.5 text-xs font-bold text-[#171512]/70 line-clamp-2 leading-relaxed break-words">
+                      {item.description || "언급량이 줄어들고 있어 사용 전 주의가 필요한 유행입니다."}
+                    </p>
                   </div>
-                  <h4 className="font-semibold text-slate-900 group-hover:text-amber-700 transition truncate">
-                    {item.name}
-                  </h4>
-                  <p className="mt-1 text-xs text-slate-500 line-clamp-1">
-                    {item.description || "언급량이 감소하고 있는 유행입니다."}
-                  </p>
+
+                  <div className="mt-4 pt-3 border-t-2 border-[#171512]/10 flex items-center justify-between text-[11px] font-black text-[#171512]">
+                    <span>추이 확인</span>
+                    <span className="group-hover:translate-x-1 transition">→</span>
+                  </div>
                 </Link>
               ))}
             </div>
           ) : (
-            <div className="p-6 text-center bg-white border rounded-xl text-slate-500 text-sm">
-              현재 식는 중으로 감지된 유행이 없습니다.
+            <div className="rounded-2xl border-2 border-dashed border-[#171512] bg-white p-8 text-center text-sm font-bold text-[#171512]/70 shadow-[4px_4px_0_#171512]">
+              현재 식는 중(끝물)으로 감지된 유행이 없습니다. 모두 안심하고 즐기세요! 🎉
             </div>
           )}
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }
