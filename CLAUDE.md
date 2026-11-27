@@ -29,7 +29,6 @@ Haedal/
 │  ├─ judge.py                # 단계 판정
 │  ├─ describe.py             # 한 줄 설명 LLM 초안
 │  ├─ merge.py                # 비슷한 이름 항목 합치기 (LLM 판정, 손으로 실행)
-│  ├─ naver.py                # (선택) 네이버 검색 추이
 │  └─ requirements.txt
 ├─ web/                       # Next.js (웹 팀이 구성)
 │  └─ README.md               # 웹이 읽을 곳, 화면별 쿼리, 키 사용 규칙
@@ -198,7 +197,7 @@ stages ───┘
 
 | | A: 수집·판정 | B: 추출·설명 |
 |---|---|---|
-| 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml`, `naver.py` | `extract.py`, `describe.py`, `merge.py`, `llm.py`, `collector/prompts/` |
+| 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml` | `extract.py`, `describe.py`, `merge.py`, `llm.py`, `collector/prompts/` |
 | 쓰는 테이블 | `videos`(태그 포함), `stages` | `items`, `aliases`, `item_videos`, `extractions`, `items.description` |
 | 키 | YouTube API 키 | LLM API 키 |
 | 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |

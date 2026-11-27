@@ -21,7 +21,6 @@ web/next-env.d.ts
 .idea/
 
 # 개발용 출력물
-collector/prompts/extract_results.json
 *.log
 .pytest_cache/
 collector/merge_plan.json
