@@ -24,3 +24,4 @@ web/next-env.d.ts
 collector/prompts/extract_results.json
 *.log
 .pytest_cache/
+collector/merge_plan.json
