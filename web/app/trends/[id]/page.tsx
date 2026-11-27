@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
-import { ItemDisplay, VideoItem, ItemDailyCount } from "@/lib/types";
+import {
+  getDailyMentionCounts,
+  getTopVideosByTrend,
+  getTrendById,
+} from "@/lib/trends";
+import type { Stage } from "@/lib/types";
 import { getDateRange } from "@/lib/date";
-import StageBadge from "@/components/StageBadge";
+import TrendMentionChart from "@/components/TrendMentionChart";
+import VideoCard from "@/components/VideoCard";
+import TrendHeroImage from "@/components/TrendHeroImage";
 
 interface TrendDetailPageProps {
   params: Promise<{ id: string }>;
@@ -11,205 +17,185 @@ interface TrendDetailPageProps {
 
 export const revalidate = 60;
 
+const STAGE_DETAIL_CONFIG: Record<
+  Stage,
+  { label: string; description: string; textClass: string }
+> = {
+  rising: {
+    label: "뜨는 중",
+    description: "언급량이 늘어나며 주목받고 있는 유행입니다.",
+    textClass: "text-[#C9EA70]",
+  },
+  hot: {
+    label: "한창",
+    description: "지금 가장 활발하게 언급되고 있는 유행입니다.",
+    textClass: "text-[#FAD85D]",
+  },
+  cooling: {
+    label: "식는 중",
+    description: "언급량이 줄어들고 있어 확인이 필요한 유행입니다.",
+    textClass: "text-[#F58D65]",
+  },
+  pending: {
+    label: "판단 보류",
+    description: "현재 수집된 데이터만으로는 단계를 판단하기 어렵습니다.",
+    textClass: "text-[#B9A9ED]",
+  },
+};
+
 export default async function TrendDetailPage({ params }: TrendDetailPageProps) {
   const { id } = await params;
-  const itemId = parseInt(id, 10);
-
-  if (isNaN(itemId)) {
+  if (!/^[1-9]\d*$/.test(id)) {
     notFound();
   }
 
-  // 1. 기본 유행 정보 조회 (item_display)
-  const { data: itemData, error: itemError } = await supabase
-    .from("item_display")
-    .select("*")
-    .eq("id", itemId)
-    .single();
-
-  if (itemError || !itemData) {
+  const itemId = Number(id);
+  if (!Number.isSafeInteger(itemId)) {
     notFound();
   }
 
-  const item = itemData as ItemDisplay;
+  const trendResult = await getTrendById(itemId);
 
-  // 2. 최근 14일 일별 영상 언급 추이 데이터 (item_daily_counts)
+  if (trendResult.status === "empty") {
+    notFound();
+  }
+
+  if (trendResult.status === "error") {
+    return (
+      <main className="min-h-screen bg-[#F8F3E3] px-4 py-8 text-[#171512] sm:px-6 lg:px-8">
+        <section className="mx-auto max-w-5xl rounded-2xl border-2 border-[#171512] bg-white p-6 text-center shadow-[6px_6px_0_#171512]">
+          <h1 className="text-xl font-black">트렌드 정보를 불러오지 못했습니다.</h1>
+          <p className="mt-2 text-sm text-[#171512]/70">{trendResult.message}</p>
+          <Link href="/trends" className="mt-5 inline-block rounded-lg border-2 border-[#171512] bg-[#FAD85D] px-4 py-2 text-sm font-black shadow-[3px_3px_0_#171512] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]">
+            목록으로 돌아가기
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  const item = trendResult.data;
+  const stageConfig = STAGE_DETAIL_CONFIG[item.stage];
+
+  // 2. 최근 14일 집계와 관련 영상은 독립적이므로 병렬 조회합니다.
   const { from: p_from, to: p_to } = getDateRange(14);
-  const { data: dailyData } = await supabase.rpc("item_daily_counts", {
-    p_item_id: itemId,
-    p_from,
-    p_to,
-  });
-  const dailyCounts: ItemDailyCount[] = (dailyData as ItemDailyCount[]) || [];
-
-  // 3. 관련 영상 최대 3개 조회 (조회수 높은 순)
-  const { data: videoData } = await supabase
-    .from("videos")
-    .select("video_id, title, thumbnail_url, view_count, item_videos!inner(item_id)")
-    .eq("item_videos.item_id", itemId)
-    .order("view_count", { ascending: false })
-    .limit(3);
-
-  const videos: VideoItem[] = (videoData as unknown as VideoItem[]) || [];
+  const [dailyResult, videosResult] = await Promise.all([
+    getDailyMentionCounts(itemId, p_from, p_to),
+    getTopVideosByTrend(itemId),
+  ]);
 
   return (
-    <main className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+    <main className="min-h-screen bg-[#F8F3E3] px-4 py-5 text-[#171512] sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl min-w-0">
       {/* 상단 네비게이션 */}
-      <nav className="mb-6">
+      <nav className="mb-5">
         <Link
           href="/trends"
-          className="text-sm font-medium text-slate-500 hover:text-slate-800 transition"
+          className="inline-flex items-center rounded-lg border-2 border-[#171512] bg-white px-3 py-2 text-sm font-black shadow-[3px_3px_0_#171512] transition hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171512]"
         >
           ← 목록으로 돌아가기
         </Link>
       </nav>
 
       {/* 기본 정보 카드 */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm mb-8">
-        <div className="flex flex-col sm:flex-row gap-6 items-start">
-          <div className="w-full sm:w-48 h-48 rounded-xl bg-slate-100 overflow-hidden flex-shrink-0">
-            {item.image_url ? (
-              <img
-                src={item.image_url}
-                alt={item.name}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-400 text-sm">
-                이미지 준비 중
-              </div>
-            )}
+      <section className="mb-6 rounded-2xl border-2 border-[#171512] bg-white p-4 shadow-[6px_6px_0_#171512] sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 md:flex-row md:items-start">
+          <div className="w-full shrink-0 md:w-56">
+            <TrendHeroImage src={item.image_url} alt={item.name} />
           </div>
 
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+          <div className="min-w-0 flex-1">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="border-2 border-[#171512] bg-[#B9A9ED] px-2.5 py-1 text-xs font-black">
                 {item.category === "food" ? "음식" : "음악"}
               </span>
-              <StageBadge stage={item.stage} />
               {item.is_featured && (
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                <span className="border-2 border-[#171512] bg-[#FAD85D] px-2.5 py-1 text-xs font-black">
                   대표 유행
                 </span>
               )}
             </div>
 
-            <h1 className="text-3xl font-extrabold text-slate-900">{item.name}</h1>
-            <p className="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed">
+            <h1 className="mt-1 break-words text-4xl font-black leading-[0.95] tracking-[-0.04em] sm:text-5xl">
+              {item.name}
+            </h1>
+            <p className="mt-4 break-words text-sm leading-relaxed text-[#171512]/80 sm:text-base">
               {item.description || "등록된 설명이 없습니다."}
             </p>
-
-            {item.growth_rate !== null && (
-              <div className="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-500">
-                지난주 대비 언급 채널 증가율:{" "}
-                <strong
-                  className={
-                    item.growth_rate >= 0 ? "text-emerald-600" : "text-amber-600"
-                  }
-                >
-                  {item.growth_rate >= 0 ? "+" : ""}
-                  {Math.round(item.growth_rate * 100)}%
-                </strong>
-              </div>
-            )}
           </div>
         </div>
       </section>
 
+      {/* 현재 유행 단계 */}
+      <section className="mb-6 rounded-2xl border-2 border-[#171512] bg-[#171512] p-4 text-white shadow-[6px_6px_0_#171512] sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-black tracking-[0.12em] text-white/70">현재 유행 단계</p>
+            <h2 className={`mt-2 text-4xl font-black tracking-[-0.04em] sm:text-5xl ${stageConfig.textClass}`}>
+              {stageConfig.label}
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm text-white/80">{stageConfig.description}</p>
+          </div>
+          {item.growth_rate !== null && (
+            <div className="rounded-xl border-2 border-white bg-white px-4 py-3 text-[#171512] sm:min-w-48">
+              <p className="text-[11px] font-black tracking-wide">지난주 대비 언급 채널 증가율</p>
+              <p className="mt-1 text-3xl font-black">
+                {item.growth_rate > 0 ? "+" : ""}
+                {Math.round(item.growth_rate * 100)}%
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* 날짜별 언급 영상 수 추이 (그래프) - B 담당 영역 */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm mb-8">
-        <h2 className="text-xl font-bold text-slate-900 mb-2">
-          📊 일별 영상 언급 추이 (최근 14일)
+      <section className="mb-6 min-w-0 rounded-2xl border-2 border-[#171512] bg-white p-4 shadow-[6px_6px_0_#171512] sm:p-6">
+        <h2 className="text-2xl font-black tracking-[-0.03em]">
+          일별 영상 언급 추이 <span className="text-[#F58D65]">/ 최근 14일</span>
         </h2>
-        <p className="text-xs text-slate-500 mb-6">
+        <p className="mb-5 mt-2 text-xs font-medium text-[#171512]/70">
           한국 시간(Asia/Seoul) 기준 영상 게시일별 언급 수
         </p>
 
-        {dailyCounts.length > 0 ? (
-          <div className="space-y-2">
-            <div className="h-44 flex items-end gap-1.5 sm:gap-2 pt-6 pb-2 px-2 border-b border-slate-200">
-              {dailyCounts.map((d) => {
-                const maxCount = Math.max(...dailyCounts.map((x) => x.video_count), 1);
-                const heightPercent = Math.round((d.video_count / maxCount) * 100);
-                return (
-                  <div
-                    key={d.day}
-                    className="flex-1 flex flex-col items-center gap-1 group relative h-full justify-end"
-                  >
-                    <div
-                      style={{ height: `${Math.max(heightPercent, 4)}%` }}
-                      className="w-full bg-blue-500 group-hover:bg-blue-600 rounded-t transition"
-                    />
-                    <span className="text-[10px] text-slate-400 rotate-45 sm:rotate-0 origin-left mt-1">
-                      {d.day.slice(5)}
-                    </span>
-                    {/* 툴팁 */}
-                    <div className="absolute -top-7 hidden group-hover:block bg-slate-900 text-white text-[10px] py-0.5 px-1.5 rounded whitespace-nowrap shadow-sm z-10">
-                      {d.day}: {d.video_count}건
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="text-right text-[11px] text-slate-400">
-              * 차트 라이브러리(Recharts 등) 연결 가능 (B 담당 상세 개선 항목)
-            </div>
+        {dailyResult.status === "success" ? (
+          <TrendMentionChart data={dailyResult.data} />
+        ) : dailyResult.status === "empty" ? (
+          <div className="rounded-xl border-2 border-dashed border-[#171512] bg-[#F8F3E3] p-6 text-center text-sm font-bold text-[#171512]/70">
+            일별 집계 데이터가 없습니다.
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-400 text-sm">
-            해당 기간 동안 수집된 언급 영상이 없습니다.
+          <div className="rounded-xl border-2 border-[#171512] bg-[#F58D65] p-6 text-center text-sm font-bold text-[#171512]">
+            {dailyResult.message}
           </div>
         )}
       </section>
 
       {/* 관련 영상 3개 - B 담당 영역 */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900 mb-2">
-          🎬 관련 YouTube 영상 (최대 3개)
+      <section className="min-w-0 rounded-2xl border-2 border-[#171512] bg-white p-4 shadow-[6px_6px_0_#171512] sm:p-6">
+        <h2 className="text-2xl font-black tracking-[-0.03em]">
+          관련 YouTube 영상 <span className="text-[#B9A9ED]">/ TOP 3</span>
         </h2>
-        <p className="text-xs text-slate-500 mb-6">
+        <p className="mb-5 mt-2 text-xs font-medium text-[#171512]/70">
           유튜브 조회수가 높은 순서로 정렬된 관련 영상입니다.
         </p>
 
-        {videos.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {videos.map((vid) => (
-              <a
-                key={vid.video_id}
-                href={`https://www.youtube.com/watch?v=${vid.video_id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group block border border-slate-200 rounded-xl overflow-hidden hover:border-slate-400 transition"
-              >
-                <div className="relative w-full h-32 bg-slate-100 overflow-hidden">
-                  {vid.thumbnail_url ? (
-                    <img
-                      src={vid.thumbnail_url}
-                      alt={vid.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
-                      썸네일 없음
-                    </div>
-                  )}
-                </div>
-                <div className="p-3">
-                  <h4 className="text-xs font-semibold text-slate-900 line-clamp-2 group-hover:text-blue-600 transition">
-                    {vid.title}
-                  </h4>
-                  <div className="mt-2 text-[11px] text-slate-500">
-                    조회수 {vid.view_count.toLocaleString()}회
-                  </div>
-                </div>
-              </a>
+        {videosResult.status === "success" ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {videosResult.data.map((vid) => (
+              <VideoCard key={vid.video_id} video={vid} />
             ))}
           </div>
-        ) : (
-          <div className="p-8 text-center text-slate-400 text-sm">
+        ) : videosResult.status === "empty" ? (
+          <div className="rounded-xl border-2 border-dashed border-[#171512] bg-[#F8F3E3] p-6 text-center text-sm font-bold text-[#171512]/70">
             등록된 관련 영상이 없습니다.
+          </div>
+        ) : (
+          <div className="rounded-xl border-2 border-[#171512] bg-[#F58D65] p-6 text-center text-sm font-bold text-[#171512]">
+            {videosResult.message}
           </div>
         )}
       </section>
+      </div>
     </main>
   );
 }

@@ -17,6 +17,7 @@ export interface ItemDisplay {
 
 export interface ItemCount {
   item_id: number;
+  /** Postgres bigint is delivered by the REST API as a JavaScript number. */
   video_count: number;
 }
 
@@ -27,14 +28,25 @@ export interface ItemDailyCount {
 
 export interface VideoItem {
   video_id: string;
-  title: string;
-  thumbnail_url: string;
-  view_count: number;
+  title: string | null;
+  thumbnail_url: string | null;
+  /** null means the collector has not obtained the view count yet; 0 is a real count. */
+  view_count: number | null;
 }
 
 export interface ItemWithCount extends ItemDisplay {
   video_count: number;
 }
+
+export type SingleQueryResult<T> =
+  | { status: "success"; data: T }
+  | { status: "empty"; data: null }
+  | { status: "error"; data: null; message: string };
+
+export type CollectionQueryResult<T> =
+  | { status: "success"; data: T[] }
+  | { status: "empty"; data: [] }
+  | { status: "error"; data: null; message: string };
 
 /**
  * V2 Neo-brutalism 디자인 토큰 기반 단계 설정
