@@ -98,6 +98,7 @@ def _parse_video_row(item: Dict[str, Any], fetched_at: str) -> Optional[Dict[str
     return {
         "video_id": video_id,
         "title": snippet.get("title"),
+        "tags": snippet.get("tags") or [],
         "thumbnail_url": _extract_thumbnail(thumbnails),
         "channel_id": snippet.get("channelId"),
         "channel_title": snippet.get("channelTitle"),
