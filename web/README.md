@@ -38,7 +38,7 @@ supabase.rpc("item_counts", { p_from: "2026-11-14", p_to: "2026-11-20" })
 | 홈·목록·상세 (읽기) | anon 키 | 브라우저·서버 어디서나. 승인된 항목만 읽힘 (RLS) |
 | 관리 화면 (쓰기) | service role 키 | **서버(API 라우트, 서버 액션)에서만.** 브라우저로 보내면 누구나 DB를 고칠 수 있음 |
 
-환경 변수 (`web/.env.example`을 `web/.env.local`로 복사해서 채움, `.env.local`은 커밋하지 않음):
+환경 변수 (로컬은 `web/.env.example`을 `web/.env.local`로 복사해서 채움, 배포는 Vercel 환경 변수. `.env.local`은 커밋하지 않음):
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=      # https://xxxx.supabase.co 까지만. 끝에 /rest/v1 붙이지 말 것
