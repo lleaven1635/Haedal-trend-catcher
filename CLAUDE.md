@@ -4,16 +4,16 @@
 유행에 뒤처진 사람이 "끝난 유행을 꺼내 민망해지는 실수"를 하지 않도록, **최근 음식·음악 유행**과 그 단계를 보여주는 웹사이트.
 
 - 팀: 4명 / 기간: 약 2주 (수업 병행)
-- 핵심: 최근 트렌드 감지 (YouTube). 네이버는 여유 있을 때 붙이는 보강
+- 핵심: 최근 트렌드 감지 (YouTube)
 - 크롤링 없음. 공식 API만 사용 (인스타·X 크롤링 금지: 약관 위반·차단 위험)
 
 ## 기술 스택 (팀 합의로 변경 가능)
 
-- 웹: Next.js (화면 + API 라우트), Vercel 배포
+- 웹: Next.js (화면 + API 라우트), 로컬 실행 (배포는 이번 범위 밖)
 - DB: Supabase (Postgres)
 - 수집기: Python, GitHub Actions로 하루 1회 실행
 - LLM: 이름 추출, 한 줄 설명 초안
-- API 키는 코드에 넣지 않음. 로컬은 `.env`, 배포는 GitHub Secrets / Vercel 환경 변수
+- API 키는 코드에 넣지 않음. 수집기는 `.env`, 웹은 `web/.env.local`, 자동 수집은 GitHub Secrets. 키 이름은 `.env.example`, `web/.env.example`에만 적고 값은 커밋하지 않음
 
 ## 폴더 구조
 
@@ -31,7 +31,8 @@ Haedal/
 │  ├─ merge.py                # 비슷한 이름 항목 합치기 (LLM 판정, 손으로 실행)
 │  └─ requirements.txt
 ├─ web/                       # Next.js (웹 팀이 구성)
-│  └─ README.md               # 웹이 읽을 곳, 화면별 쿼리, 키 사용 규칙
+│  ├─ README.md               # 웹이 읽을 곳, 화면별 쿼리, 키 사용 규칙
+│  └─ .env.example            # 웹용 환경 변수 목록
 ├─ .github/workflows/collect.yml
 └─ .env.example               # 수집기용 환경 변수 목록
 ```
@@ -85,7 +86,7 @@ stages ───┘
 | `extractions` | 테이블 | 이름 추출을 끝낸 영상. 여기 없는 영상만 LLM에 보냄 |
 | `item_videos` | 테이블 | "이 영상이 이 유행을 언급함" |
 | `stages` | 테이블 | 유행 하나의 현재 단계. 자동값, 덮어쓴 값+이유, growth_rate, 대표 고정, 검토 필요 |
-| `naver_trends` | 테이블 | (선택) 유행 하나의 하루치 네이버 검색량 |
+| `naver_trends` | 테이블 | (미사용) 네이버 연동용으로 만들어 둔 하루치 검색량 |
 | `item_display` | view | 승인되고 단계가 정해진(pending 아님) 항목 + 화면 단계 + 대표 이미지 (웹이 읽는 곳) |
 | `item_counts` | 함수 | 기간 안 언급 영상 수 (목록) |
 | `item_daily_counts` | 함수 | 날짜별 언급 영상 수 (상세 그래프) |
@@ -153,22 +154,6 @@ stages ───┘
 
 자동으로 다 처리하려 하지 말 것. 애매하면 `needs_review = true`로 올리고 사람이 덮어쓴다.
 
-## (선택) 네이버 검색어 트렌드
-
-용도: "이미 대중화됐는가" 판단 보강, 상세 그래프에 선 하나 추가.
-
-- 2026-07-31부터 개발자센터 신규 발급 종료 → **네이버 클라우드 플랫폼 NAVER API HUB**에서 발급
-  - 가입 시 결제 카드 등록이 필요하다는 후기 있음. 현재 한시적 무료
-  - 콘솔 → Application Services → NAVER API HUB → 이용 신청 → Application 등록 (Data Lab 검색어 트렌드) → 인증 정보에서 Client ID/Secret
-  - 콘솔의 한도 및 알림에서 상한 설정
-- `POST https://naverapihub.apigw.ntruss.com/search-trend/v1/search`
-- 헤더: `X-NCP-APIGW-API-KEY-ID`, `X-NCP-APIGW-API-KEY`, `Content-Type: application/json`
-  - 예전 예제 코드의 `openapi.naver.com/v1/datalab/search`, `X-Naver-Client-Id/Secret`은 신규 키로 안 됨
-- 본문: `startDate`, `endDate` (yyyy-mm-dd, 2016-01-01 이후), `timeUnit` (date/week/month), `keywordGroups` (최대 5개, 그룹당 키워드 최대 20개)
-- 응답: `results[].data[].period`, `results[].data[].ratio`
-- 한도: 월 50,000건, 키당 50 RPS. 초과 시 과금이 아니라 차단
-- 팀원 중 7월 30일 이전 개발자센터 데이터랩 키가 있으면 2027-06-30까지 예전 방식으로 사용 가능
-
 ## 개발 순서
 
 ### 전체 흐름
@@ -177,7 +162,7 @@ stages ───┘
 |---|---|---|
 | 1. 준비 | 스키마 합의, 저장소·키 준비, 시드 데이터 | 시드 데이터가 DB에 들어감 |
 | 2. 병렬 개발 | 웹과 데이터 따로 진행 | 수집기가 실제 데이터를 넣고, 웹 3개 화면이 시드 데이터로 동작 |
-| 3. 연결·보강 | 실제 데이터 연결, 판정 기준 조정, 추가 기능 | 배포된 사이트에서 실제 데이터로 전 화면 동작 |
+| 3. 연결·보강 | 실제 데이터 연결, 판정 기준 조정, 추가 기능 | 로컬에서 실제 데이터로 전 화면 동작 |
 | 4. 마무리 | 새 기능 금지, 시연 데이터 고정(`override_stage`, `is_featured`), 발표 준비 | 시연 리허설 |
 
 ### DB·데이터 쪽 (2명)
@@ -190,7 +175,6 @@ stages ───┘
 6. **자동 실행**: GitHub Actions로 하루 1회, 키는 Secrets에
 7. **한 줄 설명 초안**
 8. **판정 기준 조정**: 실제 데이터 보면서 기준 수치 조정, 예외 처리
-9. **(여유 있으면) 네이버**
 
 #### 데이터 쪽 분업
 
@@ -201,7 +185,7 @@ stages ───┘
 | 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml` | `extract.py`, `describe.py`, `merge.py`, `llm.py`, `collector/prompts/` |
 | 쓰는 테이블 | `videos`(태그 포함), `stages` | `items`, `aliases`, `item_videos`, `extractions`, `items.description` |
 | 키 | YouTube API 키 | LLM API 키 |
-| 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 (완료) ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
+| 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 (완료) ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
 | 브랜치 (모듈마다 하나) | `feat/collector-youtube`, `feat/collector-judge`, `feat/collector-main` | `feat/collector-extract`, `feat/collector-describe` |
 
 약속:
@@ -213,7 +197,7 @@ stages ───┘
 
 ### 웹 쪽 (2명)
 
-1. **프로젝트 세팅**: Next.js 생성, Supabase 연결, Vercel 배포까지 (빈 페이지라도 먼저 배포)
+1. **프로젝트 세팅**: Next.js 생성, Supabase 연결
 2. **공통 컴포넌트**: 레이아웃, 단계 배지, 유행 카드
 3. **화면 3개를 나눠서**
    - C: 홈 → 목록 (카테고리 필터 → 기간 선택)
@@ -228,14 +212,14 @@ stages ───┘
 
 - 웹은 준비 단계의 시드 데이터만 있으면 병렬 개발 내내 데이터 쪽을 기다리지 않음
 - 새 항목은 자동으로 웹에 보이므로 관리 화면이 없어도 데이터는 흐름. 단계 덮어쓰기·숨기기는 그동안 Supabase 대시보드에서 직접 수정
-- 병렬 개발 체크포인트가 밀리면 추가 기능을 빼고, 그래도 밀리면 네이버를 뺌
+- 병렬 개발 체크포인트가 밀리면 추가 기능을 뺌
 
 ### 작업 규칙
 
 - Claude Code에는 한 번에 다 시키지 말고 단계별로. 큰 작업은 계획부터 확인
 - 각자 맡은 파트만, 브랜치에서 작업 후 PR로 합치기
 - 스키마를 바꿔야 하면 혼자 고치지 말고 팀에 먼저 알리고, `db/schema.sql`과 이 파일의 "DB 구조"를 같이 수정 (웹이 쓰는 view·함수가 바뀌면 `web/README.md`도)
-- `.env`는 `.gitignore`에 포함
+- `.env`, `web/.env.local`, 개인 도구(`local/`, `.claude/`)는 `.gitignore`에 포함. 새 키가 생기면 `.env.example`(또는 `web/.env.example`)에 이름만 추가하고 GitHub Secrets에 값 등록
 
 ## 작업량 추정
 
@@ -243,12 +227,13 @@ stages ───┘
 |---|---|---|
 | 데이터 (DB, 수집, 추출, 판정, 설명, 관리 화면) | 18~28 | 810~1,290 |
 | 웹 (공통, 홈, 목록, 상세, 집계 쿼리) | 12~20 | 750~1,230 |
-| 연결·테스트·배포 | 3~5 | - |
-| (선택) 네이버 | 3~4 | 100~150 |
-| **합계 (네이버 제외)** | **33~53** | **1,500~2,500** |
+| 연결·테스트 | 3~5 | - |
+| **합계** | **33~53** | **1,500~2,500** |
 
 2주 4인 가용 시간 약 60~85인시 → 15~30인시 여유.
 
 ## 후순위 (기획서 원안, 이번 범위 밖)
 
 대화 치트시트, 늙크크 진단 퀴즈, 짤 해석기, 주간 리포트, 북마크, YouTube 재생목록 연동(OAuth), 게시판, 추억 단계·과거 유행 판정.
+
+시도했다가 뺀 것: 네이버 검색어 트렌드, Vercel 배포.

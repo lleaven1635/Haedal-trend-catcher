@@ -1,7 +1,8 @@
-# 키
+# 키 (값은 .env / web/.env.local에만, 예시는 .env.example만 커밋)
 .env
 .env.*
 !.env.example
+*.pem
 
 # Python
 __pycache__/
@@ -11,9 +12,13 @@ __pycache__/
 # OS
 .DS_Store
 
-# 편집기 (개인 설정)
+# 편집기·도구 (개인 설정)
 .vscode/
 .idea/
+.claude/
+
+# 개인 로컬 도구 (검토 화면 등, 커밋하지 않음)
+local/
 
 # 개발용 출력물
 *.log
