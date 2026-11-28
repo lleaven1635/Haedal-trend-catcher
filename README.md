@@ -2,6 +2,8 @@
 
 > 유행에 뒤처진 사람을 위해, 최근 음식·음악 유행과 그 진행 단계(뜨는 중 / 한창 / 식는 중)를 보여주는 웹사이트
 
+**사이트: https://haedal-trend-catcher.vercel.app**
+
 매일 YouTube 영상을 모아 유행 이름을 뽑고, **서로 다른 채널이 몇 곳이나 언급했는지**로 유행 단계를 판정합니다. 식어 가는 유행은 "끝물 경보"로 따로 알려 줘서, 이미 끝난 유행을 최신 유행처럼 꺼내는 실수(늙크크 moment)를 막습니다.
 
 2026 하반기 해달 해커톤(주제 **Ctrl+Z**: 되돌리고 싶은 실수를 미리 막는 서비스) 3조 BeYOUNG 프로젝트입니다.
@@ -78,7 +80,7 @@
   테이블 · view · 집계 함수 · RLS(읽기 권한 제한)
       │  REST API (읽기 전용 키)
       ▼
-[Next.js 웹]
+[Next.js 웹 (Vercel)]
   홈 · 유행 목록 · 유행 상세
       ▲
 [사람의 검수]
@@ -161,7 +163,7 @@ stages ───┘
 **보안**
 - 웹은 읽기만 되는 공개 키(publishable / anon), 수집기는 서버에서만 쓰는 쓰기 키(secret / service role)를 씁니다.
 - RLS로 웹에서는 승인된 항목과 그에 연결된 데이터만 읽을 수 있습니다.
-- API 키는 코드에 넣지 않고 `.env`, `web/.env.local`, GitHub Secrets로만 관리합니다. 저장소에는 키 이름만 적은 `.env.example`만 올립니다.
+- API 키는 코드에 넣지 않고 `.env`, `web/.env.local`, GitHub Secrets, Vercel 환경 변수로만 관리합니다. 저장소에는 키 이름만 적은 `.env.example`만 올립니다.
 
 ## 폴더 구조
 
@@ -244,7 +246,16 @@ http://localhost:3000 에서 확인합니다. 빠르게 보려면 `npm run build
 
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `YOUTUBE_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`(선택)
 
-### 5. 사람의 검수
+### 5. 웹 배포 (Vercel)
+
+1. Vercel에서 이 저장소를 Import
+2. **Root Directory**를 `web`으로 지정 (Framework Preset이 Next.js로 바뀜)
+3. Environment Variables에 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` 두 개만 입력 (`web/.env.local` 내용을 붙여 넣어도 됨). secret 키는 넣지 않음
+4. Deploy. 이후 main에 합쳐질 때마다 자동으로 다시 배포됨
+
+매일 수집한 데이터는 다시 배포하지 않아도 최대 1분 안에 반영됩니다. Optional Integrations의 Supabase 연동은 필요 없습니다. 환경 변수를 바꾸면 `NEXT_PUBLIC_` 값은 빌드 때 들어가므로 Redeploy해야 합니다.
+
+### 6. 사람의 검수
 
 관리 화면이 아직 없어서 Supabase 대시보드 Table Editor에서 고칩니다.
 
@@ -277,7 +288,7 @@ python3 -m collector.merge --apply
 | 데이터 출처 | YouTube Data API v3 |
 | LLM | Google Gemini API (구조화된 JSON 응답) |
 | 데이터베이스 | Supabase (PostgreSQL, RLS) |
-| 자동화 | GitHub Actions (매일 1회) |
+| 자동화 · 배포 | GitHub Actions (매일 1회) · Vercel |
 
 ## 트러블슈팅
 
