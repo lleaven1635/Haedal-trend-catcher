@@ -54,7 +54,7 @@ ADMIN_PASSWORD=                # 관리 화면 잠금
 
 ### `item_display` (view): 화면에 보여줄 유행 목록
 
-승인된 항목만 들어 있고, 화면 단계와 대표 이미지가 이미 계산되어 있습니다. 웹에서 단계·이미지를 따로 계산하지 않습니다.
+승인되고 단계가 `rising`/`hot`/`cooling`인 항목만 들어 있고(`pending`은 빠짐), 화면 단계와 대표 이미지가 이미 계산되어 있습니다. 웹에서 단계·이미지를 따로 계산하지 않습니다.
 
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
@@ -63,7 +63,7 @@ ADMIN_PASSWORD=                # 관리 화면 잠금
 | `category` | text | `food` / `music` |
 | `description` | text \| null | 한 줄 설명. 비어 있을 수 있음 |
 | `image_url` | text \| null | 대표 이미지. 없으면 대표 영상 썸네일, 영상도 없으면 null |
-| `stage` | text | `rising` / `hot` / `cooling` / `pending` |
+| `stage` | text | `rising` / `hot` / `cooling` (`pending`은 view에서 빠짐) |
 | `growth_rate` | real \| null | 지난주 대비 증가율 |
 | `is_featured` | boolean | 홈 대표 고정 |
 | `is_evergreen`, `is_seasonal` | boolean | 늘 인기 / 계절 반복 표시용 |
