@@ -98,7 +98,7 @@ stages ───┘
 - 영상 정보는 upsert (같은 video_id면 `view_count`, `fetched_at`만 갱신)
 - 음악 항목 이름은 `곡 이름 - 가수` (예: `Inside Out - RESCENE`). 한글 표기는 별칭으로
 - 날짜는 한국 시간(`Asia/Seoul`) 기준으로 묶음. 주는 한국 시간 어제 기준 최근 7일 단위(최근 7일 vs 그 전 7일)
-- 기간 선택은 최근 7일(기본) / 14일 / 30일. 처음 한 번 `publishedBefore`로 최근 8주를 채워 둠
+- 기간 선택은 최근 7일(기본) / 14일 / 30일. 최근 8주는 처음에 한 번 `publishedBefore` 기간 검색으로 채워 둠 (완료, 이후는 매일 수집으로 쌓임)
 - 권한: anon 키는 읽기만 (RLS). 수집기·관리 화면은 service role 키, 서버에서만 사용
 
 ## 수집 파이프라인 (하루 1회)
@@ -136,7 +136,6 @@ stages ───┘
 
 - `growth_rate` = (이번 주 채널 수 − 지난주 채널 수) / max(지난주, 1)
 - 최소 언급 채널 수 기준 미달이면 후보에서 제외 또는 pending
-- 지난 기간 데이터는 `publishedAfter`/`publishedBefore` 기간 지정 검색으로 채울 수 있음
 
 ### 예외 처리
 
@@ -200,7 +199,7 @@ stages ───┘
 | 맡는 파일 (혼자만 수정) | `youtube.py`, `judge.py`, `main.py`, `.github/workflows/collect.yml` | `extract.py`, `describe.py`, `merge.py`, `llm.py`, `collector/prompts/` |
 | 쓰는 테이블 | `videos`(태그 포함), `stages` | `items`, `aliases`, `item_videos`, `extractions`, `items.description` |
 | 키 | YouTube API 키 | LLM API 키 |
-| 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
+| 순서 | ① `youtube.py` 검색·상세 조회·upsert, 손으로 실행 ② 최근 8주 채우기 (완료) ③ `judge.py` (시드로 개발) ④ `main.py` + Actions 자동 실행 ⑤ (선택) 네이버 | ① LLM 정하기 + 실제 영상 제목 30~50개로 추출 품질 확인 ② `extract.py` 이름 추출·별칭 대조·광고 제외 ③ `describe.py` |
 | 브랜치 (모듈마다 하나) | `feat/collector-youtube`, `feat/collector-judge`, `feat/collector-main` | `feat/collector-extract`, `feat/collector-describe` |
 
 약속:

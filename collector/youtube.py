@@ -3,9 +3,7 @@
 - 검색: type=video, regionCode=KR, relevanceLanguage=ko, publishedAfter=최근 14일, order=viewCount, maxResults=50
 - 음악: videos.list chart=mostPopular, videoCategoryId=10
   + 커버·챌린지·리액션 검색 (여러 채널이 같은 곡을 다뤄야 채널 수로 판정 가능. 리액션은 길어서 길이 제한 없음)
-- 처음 한 번은 publishedBefore로 최근 8주 채우기 (--backfill 8)
 """
-import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -39,20 +37,6 @@ MUSIC_QUERIES: List[str] = [
     "노래 커버",
     "댄스 챌린지",
     "뮤비 리액션",
-]
-
-# 과거 주간 채우기(--backfill 8)용 핵심 검색어 (10개 × 1주 = 주당 1,000단위)
-BACKFILL_QUERIES: List[str] = [
-    "먹방",
-    "디저트 신상",
-    "편의점 신상",
-    "요즘 유행 음식",
-    "카페 신메뉴",
-    "유행 디저트",
-    "길거리 음식",
-    "베이커리 신상",
-    "편의점 디저트",
-    "요즘 뜨는 음식",
 ]
 
 
@@ -119,7 +103,6 @@ def _parse_video_row(item: Dict[str, Any], fetched_at: str) -> Optional[Dict[str
 def _search_video_ids(
     queries: List[str],
     published_after: str,
-    published_before: Optional[str] = None,
     video_duration: str = "short",
 ) -> Set[str]:
     video_ids: Set[str] = set()
@@ -133,7 +116,6 @@ def _search_video_ids(
                 "regionCode": "KR",
                 "relevanceLanguage": "ko",
                 "publishedAfter": published_after,
-                "publishedBefore": published_before,
                 "order": "viewCount",
                 "videoDuration": video_duration,
                 "maxResults": 50,
@@ -190,28 +172,10 @@ def _upsert_items(db: Any, raw_items: List[Dict[str, Any]], fetched_at: str) -> 
     return len(rows)
 
 
-def run(db: Any, backfill_weeks: int = 0, backfill_start: int = 1) -> int:
+def run(db: Any) -> int:
     """YouTube 영상을 수집해 videos 테이블에 upsert하고 처리 건수를 반환한다."""
     now = datetime.now(timezone.utc)
     fetched_at = now.isoformat()
-    total_saved = 0
-
-    if backfill_weeks > 0:
-        print(f"[youtube] 과거 데이터 채우기 ({backfill_start}주차 ~ {backfill_weeks}주차 전)...")
-        for week in range(backfill_start, backfill_weeks + 1):
-            end_dt = now - timedelta(weeks=week - 1)
-            start_dt = now - timedelta(weeks=week)
-            ids = _search_video_ids(
-                BACKFILL_QUERIES,
-                published_after=_to_rfc3339(start_dt),
-                published_before=_to_rfc3339(end_dt),
-            )
-            detail_items = _fetch_video_details(sorted(ids))
-            saved = _upsert_items(db, detail_items, fetched_at=fetched_at)
-            total_saved += saved
-            print(f"  - {week}주차 전 ({start_dt.date()} ~ {end_dt.date()}): {saved}개 DB 저장 완료")
-        print(f"[youtube] 백필 완료: 총 {total_saved}개 영상 upsert 완료")
-        return total_saved
 
     collected_ids: Set[str] = set()
     raw_items_by_id: Dict[str, Dict[str, Any]] = {}
@@ -242,23 +206,7 @@ def run(db: Any, backfill_weeks: int = 0, backfill_start: int = 1) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="YouTube 트렌드 영상 수집기")
-    parser.add_argument(
-        "--backfill",
-        type=int,
-        default=0,
-        help="과거 N주치 데이터를 1주 단위로 끊어서 수집 (예: --backfill 8)",
-    )
-    parser.add_argument(
-        "--backfill-start",
-        type=int,
-        default=1,
-        help="백필 시작 주차 (중간에 끊겼을 때 이어 받기용, 기본값: 1)",
-    )
-    args = parser.parse_args()
-
-    db = get_client()
-    run(db, backfill_weeks=args.backfill, backfill_start=args.backfill_start)
+    run(get_client())
 
 
 if __name__ == "__main__":
