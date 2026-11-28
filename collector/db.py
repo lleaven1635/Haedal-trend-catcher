@@ -1,4 +1,8 @@
-"""Supabase 클라이언트 (service role 키, .env에서 읽음). 다른 모듈이 공통으로 사용."""
+"""Supabase 클라이언트 (모든 모듈이 공용)
+
+- .env의 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 사용
+- service role 키는 RLS를 무시하고 쓰기까지 되므로 수집기·서버에서만 씀
+"""
 import os
 
 from dotenv import load_dotenv

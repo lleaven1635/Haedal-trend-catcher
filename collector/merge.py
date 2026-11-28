@@ -1,16 +1,16 @@
-"""비슷한 이름으로 겹친 항목을 LLM으로 찾아 하나로 합치기 (B 담당, 손으로 실행).
+"""비슷한 이름으로 겹친 항목을 LLM으로 찾아 하나로 합치기 → items, aliases, item_videos, stages 수정 (손으로 실행)
 
-1단계 (DB 쓰기 없음): python3 -m collector.merge
-  - 승인 항목 이름을 카테고리별로 LLM에 보내 "같은 것 다른 이름" 묶음을 받음
-  - 결과를 collector/merge_plan.json에 저장하고 출력 → 사람이 확인
-  - 잘못 묶인 묶음은 merge_plan.json에서 지우고 2단계로
-2단계: python3 -m collector.merge --apply
-  - merge_plan.json대로 합침. 묶음마다 대표 항목(canonical) 하나만 남김
-    · 나머지 항목의 영상 연결(item_videos)·별칭(aliases)을 대표 항목으로 옮김
-    · 나머지 항목의 이름은 대표 항목의 별칭이 됨 → 다음 추출부터 자동으로 대표 항목에 연결
-    · 대표 항목에 설명·이미지·사람이 정한 단계가 없으면 나머지 항목 것을 가져옴
-    · 나머지 항목은 삭제 (되돌릴 수 없음)
-  - 합친 뒤 judge.run으로 단계 다시 판정 (채널 수가 합쳐지므로)
+- 1단계 (DB 쓰기 없음): 승인 항목 이름을 카테고리별로 LLM에 보내 "같은 것 다른 이름" 묶음을 받음
+  · 결과를 collector/merge_plan.json에 저장하고 출력 → 사람이 확인, 잘못 묶인 묶음은 파일에서 지움
+- 2단계 (--apply): merge_plan.json대로 합침. 묶음마다 대표 항목(canonical) 하나만 남김
+  · 나머지 항목의 영상 연결(item_videos)·별칭(aliases)을 대표 항목으로 옮김
+  · 나머지 항목의 이름은 대표 항목의 별칭이 됨 → 다음 추출부터 자동으로 대표 항목에 연결
+  · 대표 항목에 설명·이미지·사람이 정한 단계가 없으면 나머지 항목 것을 가져옴
+  · 나머지 항목은 삭제 (되돌릴 수 없음)
+  · 합친 뒤 judge.run으로 단계 다시 판정 (채널 수가 합쳐지므로)
+
+실행: python3 -m collector.merge          # 1단계
+      python3 -m collector.merge --apply  # 2단계
 """
 import argparse
 import json
@@ -50,7 +50,6 @@ def video_counts(db):
 
 
 def squash(name):
-    """띄어쓰기·기호 없애고 소문자"""
     return re.sub(r"[\s\W_]+", "", name.lower())
 
 

@@ -1,8 +1,8 @@
-"""설명이 비어 있는 승인 항목에 LLM으로 한 줄 설명 초안 생성 → items.description (B 담당).
+"""설명이 비어 있는 승인 항목에 LLM으로 한 줄 설명 초안 생성 → items.description 저장
 
 - 대상: status='approved'이고 description이 비어 있는 항목
 - 근거: 항목 이름 + 연결된 영상 제목(조회수 상위 5개)
-- 초안은 바로 저장하고, 사람이 관리 화면(또는 Supabase 대시보드)에서 검수·수정
+- 초안은 바로 저장하고, 사람이 검토 화면(또는 Supabase 대시보드)에서 검수·수정
 - LLM이 근거가 없다고 빈 문자열을 주면 저장하지 않음 (다음 실행 때 다시 시도)
 
 실행: python3 -m collector.describe [--limit N] [--dry-run]

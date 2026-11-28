@@ -1,15 +1,20 @@
-"""단계 판정 → stages 저장.
+"""주별 언급 채널 수로 단계 판정 → stages 저장
 
-- 기준: 한국 시간(KST) 어제까지 최근 7일 vs 그 전 7일 언급 채널 수
-- growth_rate = (이번 7일 채널 수 − 직전 7일 채널 수) / max(직전 7일 채널 수, 1)
-- rising / hot / cooling / pending 판정, 이슈성이면 needs_review = true
-  (c0 = 최근 7일 채널 수, c1 = 그 전 7일, … 최대 8주)
+- 주 = 한국 시간(KST) 어제까지 7일 단위. c0 = 최근 7일, c1 = 그 전 7일, … 최대 8주
+- 영상 수가 아니라 채널 수로 셈 (한 채널이 여러 개 올린 걸 유행으로 착각하지 않게)
+- growth_rate = (c0 − c1) / max(c1, 1)
+- 판정 순서 (앞에서 걸리면 끝, 기준 숫자는 아래 상수)
   1. pending: 8주 채널 합 < MIN_TOTAL_CHANNELS 또는 어느 주도 MIN_CHANNELS 미만 (잡음)
   2. rising:  c0 ≥ MIN_CHANNELS, c0 > c1, c0 ≥ 최근 4주(c1~c3) 최고값 (새 최고점)
   3. cooling: 최근 5주(c1~c5) 최고값 ≥ COOLING_PEAK_CHANNELS 이고 c0 ≤ 최고값의 절반
               또는 2주 연속 감소 (c2 > c1 > c0)
   4. hot:     c0 + c1 ≥ HOT_TWO_WEEK_CHANNELS (2주 합으로 높은 수준 유지)
   5. 그 외:   pending
+- is_evergreen 항목은 평소의 EVERGREEN_SURGE_RATIO배 이상 급증해야 rising
+- 이슈성 급락·갑작스러운 폭증·계절 항목 변동은 needs_review = true
+- 사람이 정한 override_stage, override_reason, is_featured는 그대로 둠
+
+실행: python3 -m collector.judge
 """
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -19,17 +24,17 @@ from collector.db import get_client
 
 KST = timezone(timedelta(hours=9))
 
-# ───────────── 판정 임계값 (8단계에서 실제 데이터 보며 조정) ─────────────
-MIN_CHANNELS = 2          # 한 주 최소 언급 채널 수 (rising 최소값, 8주 중 한 번은 넘어야 판정)
-MIN_TOTAL_CHANNELS = 3    # 8주 채널 수 합 최소값 (미달이면 잡음으로 보고 pending)
-HOT_TWO_WEEK_CHANNELS = 4  # 최근 2주 채널 수 합이 이 이상이면 hot (높은 수준 유지)
-COOLING_PEAK_CHANNELS = 3  # 최근 5주 최고값이 이 이상이고 이번 주가 그 절반 이하면 cooling
-EVERGREEN_SURGE_RATIO = 1.5  # 상시 인기(is_evergreen) 항목의 평소 대비 급증 배수
-DROP_REVIEW_RATIO = -0.5     # 직전 주 대비 50% 이상 급락 시 검토 필요 표시
+# 판정 기준 숫자 (바꾸면 CLAUDE.md "단계 판정 규칙"도 같이)
+MIN_CHANNELS = 2
+MIN_TOTAL_CHANNELS = 3
+HOT_TWO_WEEK_CHANNELS = 4
+COOLING_PEAK_CHANNELS = 3
+EVERGREEN_SURGE_RATIO = 1.5
+DROP_REVIEW_RATIO = -0.5  # 직전 주 대비 50% 이상 급락하면 needs_review
 
 
 def _fetch_all(db: Any, table: str, columns: str) -> List[Dict[str, Any]]:
-    """Supabase 기본 1,000행 제한을 넘겨 전체 행을 조회한다."""
+    """Supabase 기본 1,000행 제한을 넘겨 전체 행을 읽음"""
     rows: List[Dict[str, Any]] = []
     page_size = 1000
     offset = 0
@@ -59,16 +64,10 @@ def _parse_kst_date(published_at: Optional[str]) -> Optional[datetime.date]:
 
 
 def _week_bucket(pub_date: datetime.date, today_kst: datetime.date) -> Optional[int]:
-    """어제(today_kst - 1일)를 기준으로 몇 번째 7일 구간인지 반환한다.
-
-    - 0: 최근 7일 (어제까지, [today-7, today-1])
-    - 1: 그 전 7일 ([today-14, today-8])
-    - 2: 2주 전 7일 ([today-21, today-15])
-    - 3~7: 과거 평소 수준 계산용 (최대 8주)
-    """
+    """몇 번째 7일 구간인지 (0 = 어제까지 최근 7일, 최대 7). 범위 밖이면 None"""
     days_ago = (today_kst - pub_date).days
     if days_ago < 1:
-        # 오늘(아직 진행 중인 날) 올라온 영상은 집계 편향 방지를 위해 제외
+        # 오늘은 아직 진행 중이라 영상이 덜 모였으므로 제외
         return None
     bucket = (days_ago - 1) // 7
     if bucket > 7:
@@ -80,8 +79,8 @@ def _classify_item(
     item: Dict[str, Any],
     weekly_channels: Dict[int, Set[str]],
 ) -> Tuple[str, float, bool]:
-    """단일 항목의 (auto_stage, growth_rate, needs_review)를 계산한다."""
-    counts = [len(weekly_channels[w]) for w in range(8)]  # counts[0] = 최근 7일 (어제까지)
+    """항목 하나의 (auto_stage, growth_rate, needs_review) 계산"""
+    counts = [len(weekly_channels[w]) for w in range(8)]
     c0, c1, c2 = counts[0], counts[1], counts[2]
 
     growth_rate = round((c0 - c1) / max(c1, 1), 4)
@@ -89,20 +88,16 @@ def _classify_item(
     is_seasonal = bool(item.get("is_seasonal"))
     two_week = c0 + c1
 
-    # 이슈성 급등 후 급락 의심 (직전 주에 튀었다가 이번 주 50% 이상 급락)
     is_spike_then_drop = (
         c1 >= MIN_CHANNELS
         and c1 > c2
         and growth_rate <= DROP_REVIEW_RATIO
     )
-    # 과거 기록 없이 이번 7일 만에 2주 hot 수준으로 폭증
     is_sudden_new_surge = sum(counts[1:]) == 0 and c0 >= HOT_TWO_WEEK_CHANNELS
 
-    # 1. 잡음 (8주 합 미달, 또는 어느 주도 최소 채널 수 미달) → pending
     if sum(counts) < MIN_TOTAL_CHANNELS or max(counts) < MIN_CHANNELS:
         return "pending", growth_rate, False
 
-    # 2. 상시 인기(is_evergreen) 예외: 평소(과거 1~7주 평균) 대비 급증할 때만 rising
     if is_evergreen:
         past_counts = [c for c in counts[1:] if c > 0]
         baseline = (sum(past_counts) / len(past_counts)) if past_counts else float(max(c1, 1))
@@ -112,18 +107,17 @@ def _classify_item(
             return "hot", growth_rate, False
         return "pending", growth_rate, False
 
-    # 3. 기본 단계 판정
     needs_review = is_spike_then_drop or is_sudden_new_surge
     if is_seasonal and c0 != c1 and max(c0, c1) >= MIN_CHANNELS:
         needs_review = True
 
-    recent_peak = max(counts[1:6])  # 지난 5주 최고값 (이번 주 제외)
+    recent_peak = max(counts[1:6])
     if c0 >= MIN_CHANNELS and c0 > c1 and c0 >= max(counts[1:4]):
-        stage = "rising"  # 최근 4주 중 새 최고점
+        stage = "rising"
     elif (recent_peak >= COOLING_PEAK_CHANNELS and c0 <= recent_peak / 2) or c2 > c1 > c0:
-        stage = "cooling"  # 최근 정점의 절반 이하로 떨어짐, 또는 2주 연속 감소
+        stage = "cooling"
     elif two_week >= HOT_TWO_WEEK_CHANNELS:
-        stage = "hot"  # 최근 2주 합이 높은 수준 유지
+        stage = "hot"
     else:
         stage = "pending"
 
@@ -131,7 +125,7 @@ def _classify_item(
 
 
 def run(db: Any) -> int:
-    """모든 후보/승인 항목의 단계를 판정해 stages 테이블에 upsert한다."""
+    """후보·승인 항목 전체의 단계를 판정해 stages에 upsert하고 판정 건수를 돌려줌"""
     today_kst = datetime.now(KST).date()
     print(f"[judge] 단계 판정 시작 (기준일 KST: {today_kst}, 최근 7일: {today_kst - timedelta(days=7)} ~ {today_kst - timedelta(days=1)})")
 
@@ -164,7 +158,7 @@ def run(db: Any) -> int:
         if bucket is not None:
             item_weekly_channels[item_id][bucket].add(channel_key)
 
-    # 기존 stages 조회 (사람이 수동 설정한 override_stage, override_reason, is_featured 보존)
+    # 사람이 정한 값은 덮어쓰지 않도록 기존 값을 읽어 그대로 다시 씀
     existing_stages_rows = _fetch_all(
         db,
         "stages",

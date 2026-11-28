@@ -1,10 +1,10 @@
-"""LLM으로 영상 제목·태그에서 음식·노래 이름 추출 → items + aliases + item_videos 저장 (B 담당).
+"""LLM으로 영상 제목·태그에서 음식·노래 이름 추출 → items, aliases, item_videos, extractions 저장
 
 - 처리 대상: extractions에 없는 영상
 - 제목에 "광고", "협찬", "유료광고"가 있으면 LLM에 보내지 않고 처리 완료로만 표시
 - 기존 items.name, aliases.alias와 띄어쓰기·대소문자 무시하고 대조 → 같으면 기존 항목에 연결
-- 새 이름은 status='approved'로 바로 저장 (사람 승인 없이 웹에 보임, 엉뚱한 이름은 관리 화면에서 rejected로 숨김)
-  generic(늘 먹는 일반 음식)은 저장 안 함
+- 새 이름은 status='approved'로 바로 저장 (엉뚱한 이름은 검토 화면에서 rejected로 숨김)
+  · generic(늘 먹는 일반 음식)은 저장 안 함
 - 배치마다 extractions에 기록하므로 중간에 멈춰도 다음 실행 때 이어서 처리
 
 실행: python3 -m collector.extract [--limit N] [--dry-run]
@@ -20,7 +20,7 @@ PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "extract.txt"
 AD_WORDS = ("광고", "협찬", "유료광고")
 BATCH = 25                # LLM 한 번에 보내는 영상 수
 MAX_PER_RUN = 500         # 하루 최대 처리 영상 수 (무료 한도 보호)
-PAGE = 1000               # Supabase 한 번에 읽는 최대 행 수
+PAGE = 1000
 
 SCHEMA = {
     "type": "OBJECT",
@@ -54,7 +54,6 @@ SCHEMA = {
 
 
 def normalize(text: str) -> str:
-    """대조용 키: 띄어쓰기 제거 + 소문자"""
     return re.sub(r"\s+", "", text).lower()
 
 
@@ -63,7 +62,7 @@ def is_ad(title: str) -> bool:
 
 
 def select_all(make_query):
-    """Supabase 1,000행 제한을 넘겨 전부 읽기. make_query()는 매번 새 쿼리를 만들어야 함."""
+    """Supabase 1,000행 제한을 넘겨 전부 읽음. make_query()는 매번 새 쿼리를 만들어야 함"""
     rows, start = [], 0
     while True:
         batch = make_query().range(start, start + PAGE - 1).execute().data
@@ -87,7 +86,7 @@ def extract_names(videos, known_music=()):
 
 
 class NameIndex:
-    """기존 이름·별칭 → item_id. 새 항목을 만들면 바로 반영."""
+    """기존 이름·별칭 → item_id. 새 항목을 만들면 바로 반영"""
 
     def __init__(self, db):
         self.db = db

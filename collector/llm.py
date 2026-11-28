@@ -1,6 +1,7 @@
-"""Gemini 호출 공통 함수 (B 담당). extract.py, describe.py가 사용.
+"""Gemini 호출 공용 함수 (extract, describe, merge가 사용)
 
-환경 변수: LLM_API_KEY (필수), LLM_MODEL (선택, 기본값 아래)
+- .env의 LLM_API_KEY (필수), LLM_MODEL (선택, 비우면 DEFAULT_MODEL)
+- responseSchema로 응답 JSON 모양을 고정하고, 429·5xx 오류는 기다렸다 재시도
 """
 import json
 import os
@@ -17,7 +18,7 @@ RETRY_STATUS = (429, 500, 503)
 
 
 def generate_json(prompt: str, schema: dict, retries: int = 4) -> dict:
-    """프롬프트를 보내고 schema 모양의 JSON을 받아 dict로 돌려줌. 한도 초과(429)·일시 오류는 기다렸다 재시도."""
+    """프롬프트를 보내고 schema 모양의 JSON을 dict로 받음"""
     key = os.environ.get("LLM_API_KEY")
     if not key:
         raise RuntimeError(".env에 LLM_API_KEY를 채워 주세요")

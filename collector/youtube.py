@@ -1,8 +1,13 @@
-"""YouTube 영상 검색(search.list)·상세 조회(videos.list) → videos 테이블 upsert.
+"""YouTube 영상 검색·상세 조회 → videos 저장 (같은 video_id면 최신 값으로 갱신)
 
-- 검색: type=video, regionCode=KR, relevanceLanguage=ko, publishedAfter=최근 14일, order=viewCount, maxResults=50
-- 음악: videos.list chart=mostPopular, videoCategoryId=10
-  + 커버·챌린지·리액션 검색 (여러 채널이 같은 곡을 다뤄야 채널 수로 판정 가능. 리액션은 길어서 길이 제한 없음)
+- 검색(search.list): 최근 14일, regionCode=KR, relevanceLanguage=ko, order=viewCount, 검색어당 50개
+  · 음식 검색어는 videoDuration=short (Shorts 필터가 없어 4분 미만으로 근사)
+  · 음악 검색어(커버·챌린지·리액션)는 길이 제한 없음
+- 음악 인기 차트(videos.list chart=mostPopular, videoCategoryId=10) 50개
+- 상세 조회(videos.list)로 태그·조회수를 채움 (검색 결과에는 없음, 음악 가수 정보는 태그에만 있음)
+- 한도: search.list는 하루 100회 별도 한도 + 1회 100단위, 전체 하루 10,000단위
+
+실행: python3 -m collector.youtube
 """
 from datetime import datetime, timedelta, timezone
 import json
@@ -16,7 +21,6 @@ from collector.db import get_client
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 
-# 일일 수집용 음식·트렌드 검색어 (12개 × 1페이지 = 하루 1,200단위 / 한도 10,000단위)
 SEARCH_QUERIES: List[str] = [
     "먹방",
     "디저트 신상",
@@ -32,7 +36,7 @@ SEARCH_QUERIES: List[str] = [
     "핫플 디저트",
 ]
 
-# 음악 검색어: 공식 뮤비만으로는 곡마다 채널 1곳이라 판정이 안 됨 → 다른 채널 영상 수집 (videoDuration 제한 없음)
+# 음악 검색어: 공식 뮤비만으로는 곡마다 채널이 1곳이라 판정이 안 됨 → 다른 채널의 커버·챌린지·리액션 수집
 MUSIC_QUERIES: List[str] = [
     "노래 커버",
     "댄스 챌린지",
@@ -173,7 +177,7 @@ def _upsert_items(db: Any, raw_items: List[Dict[str, Any]], fetched_at: str) -> 
 
 
 def run(db: Any) -> int:
-    """YouTube 영상을 수집해 videos 테이블에 upsert하고 처리 건수를 반환한다."""
+    """YouTube 영상을 수집해 videos에 upsert하고 저장 건수를 돌려줌"""
     now = datetime.now(timezone.utc)
     fetched_at = now.isoformat()
 
