@@ -17,9 +17,6 @@ __pycache__/
 .idea/
 .claude/
 
-# 개인 로컬 도구 (검토 화면 등, 커밋하지 않음)
-local/
-
 # 개발용 출력물
 *.log
 .pytest_cache/
