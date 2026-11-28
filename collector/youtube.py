@@ -2,6 +2,7 @@
 
 - 검색: type=video, regionCode=KR, relevanceLanguage=ko, publishedAfter=최근 14일, order=viewCount, maxResults=50
 - 음악: videos.list chart=mostPopular, videoCategoryId=10
+  + 커버·챌린지·리액션 검색 (여러 채널이 같은 곡을 다뤄야 채널 수로 판정 가능. 리액션은 길어서 길이 제한 없음)
 - 처음 한 번은 publishedBefore로 최근 8주 채우기 (--backfill 8)
 """
 import argparse
@@ -31,6 +32,13 @@ SEARCH_QUERIES: List[str] = [
     "요즘 뜨는 음식",
     "신상 간식",
     "핫플 디저트",
+]
+
+# 음악 검색어: 공식 뮤비만으로는 곡마다 채널 1곳이라 판정이 안 됨 → 다른 채널 영상 수집 (videoDuration 제한 없음)
+MUSIC_QUERIES: List[str] = [
+    "노래 커버",
+    "댄스 챌린지",
+    "뮤비 리액션",
 ]
 
 # 과거 주간 채우기(--backfill 8)용 핵심 검색어 (10개 × 1주 = 주당 1,000단위)
@@ -112,6 +120,7 @@ def _search_video_ids(
     queries: List[str],
     published_after: str,
     published_before: Optional[str] = None,
+    video_duration: str = "short",
 ) -> Set[str]:
     video_ids: Set[str] = set()
     for query in queries:
@@ -126,7 +135,7 @@ def _search_video_ids(
                 "publishedAfter": published_after,
                 "publishedBefore": published_before,
                 "order": "viewCount",
-                "videoDuration": "short",
+                "videoDuration": video_duration,
                 "maxResults": 50,
             },
         )
@@ -210,6 +219,8 @@ def run(db: Any, backfill_weeks: int = 0, backfill_start: int = 1) -> int:
     published_after = _to_rfc3339(now - timedelta(days=14))
     print("[youtube] 최근 14일 키워드 검색 중...")
     collected_ids.update(_search_video_ids(SEARCH_QUERIES, published_after=published_after))
+    print("[youtube] 최근 14일 음악(커버·챌린지·리액션) 검색 중...")
+    collected_ids.update(_search_video_ids(MUSIC_QUERIES, published_after=published_after, video_duration="any"))
 
     print("[youtube] 한국 인기 음악(카테고리 10) 조회 중...")
     for item in _fetch_popular_music_items():

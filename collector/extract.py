@@ -73,9 +73,11 @@ def select_all(make_query):
         start += PAGE
 
 
-def extract_names(videos):
-    """[{video_id, title, tags, channel_title}] → {video_id: [ {name, category, aliases, generic}, ... ]}"""
+def extract_names(videos, known_music=()):
+    """[{video_id, title, tags, channel_title}] → {video_id: [ {name, category, aliases, generic}, ... ]}
+    known_music: 이미 있는 노래 이름 (같은 곡을 같은 이름으로 쓰게 프롬프트에 넣음)"""
     template = PROMPT_PATH.read_text(encoding="utf-8")
+    template = template.replace("{known_music}", "\n".join(known_music) or "(없음)")
     payload = [{"video_id": v["video_id"], "title": v["title"], "channel": v.get("channel_title") or "",
                 "tags": (v.get("tags") or [])[:15]} for v in videos]
     prompt = template.replace("{videos}", json.dumps(payload, ensure_ascii=False))
@@ -144,6 +146,8 @@ def run(db, limit=MAX_PER_RUN, dry_run=False):
     print(f"[extract] 대상 {len(videos)}개 (광고 제외 {len(ads)}개)")
 
     index = NameIndex(db)
+    known_music = [r["name"] for r in select_all(
+        lambda: db.table("items").select("name").eq("category", "music").eq("status", "approved").order("id"))]
     stats = {"videos": 0, "links": 0, "new_items": 0, "skipped_generic": 0}
 
     if ads and not dry_run:
@@ -151,7 +155,7 @@ def run(db, limit=MAX_PER_RUN, dry_run=False):
 
     for i in range(0, len(targets), BATCH):
         batch = targets[i:i + BATCH]
-        found = extract_names(batch)
+        found = extract_names(batch, known_music)
         links = set()
         for v in batch:
             for entry in found.get(v["video_id"], []):
@@ -159,6 +163,8 @@ def run(db, limit=MAX_PER_RUN, dry_run=False):
                     stats["skipped_generic"] += 1
                     continue
                 item_id = index.resolve(entry, dry_run)
+                if entry["category"] == "music" and entry["name"] not in known_music:
+                    known_music.append(entry["name"])
                 if dry_run:
                     mark = f"기존 #{item_id}" if item_id else "새 후보"
                     print(f"  {v['title'][:40]:<42} → {entry['name']} ({mark})")
