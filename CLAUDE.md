@@ -86,7 +86,7 @@ stages ───┘
 | `item_videos` | 테이블 | "이 영상이 이 유행을 언급함" |
 | `stages` | 테이블 | 유행 하나의 현재 단계. 자동값, 덮어쓴 값+이유, growth_rate, 대표 고정, 검토 필요 |
 | `naver_trends` | 테이블 | (선택) 유행 하나의 하루치 네이버 검색량 |
-| `item_display` | view | 승인된 항목 + 화면 단계 + 대표 이미지 (웹이 읽는 곳) |
+| `item_display` | view | 승인되고 단계가 정해진(pending 아님) 항목 + 화면 단계 + 대표 이미지 (웹이 읽는 곳) |
 | `item_counts` | 함수 | 기간 안 언급 영상 수 (목록) |
 | `item_daily_counts` | 함수 | 날짜별 언급 영상 수 (상세 그래프) |
 
@@ -94,7 +94,7 @@ stages ───┘
 - **언급 영상 수는 저장하지 않고 센다.** 매일 최근 1~2주를 검색하므로 같은 영상이 반복 수집됨. `item_videos` + `videos.published_at`으로 날짜별·기간별 집계 → 중복 없음
 - 화면에 보이는 단계 = `coalesce(override_stage, auto_stage, 'pending')`. `stages` 행이 없어도 pending
 - 대표 이미지 = `items.image_url`, 없으면 조회수가 가장 높은 연결 영상 썸네일
-- 웹에는 `status = 'approved'`만 보임 (view + RLS)
+- 웹에는 `status = 'approved'`이고 단계가 `pending`이 아닌 항목만 보임 (view + RLS). pending은 검토 화면에서만 보고 단계를 정함
 - 영상 정보는 upsert (같은 video_id면 `view_count`, `fetched_at`만 갱신)
 - 음악 항목 이름은 `곡 이름 - 가수` (예: `Inside Out - RESCENE`). 한글 표기는 별칭으로
 - 날짜는 한국 시간(`Asia/Seoul`) 기준으로 묶음. 주는 한국 시간 어제 기준 최근 7일 단위(최근 7일 vs 그 전 7일)

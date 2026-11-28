@@ -77,7 +77,7 @@ create index on items (status);
 
 -- ───────────── 웹이 쓰는 view / 함수 ─────────────
 
--- 승인된 항목 + 화면 단계 + 대표 이미지
+-- 승인된 항목 + 화면 단계 + 대표 이미지. 단계가 pending인 항목은 빼고 rising/hot/cooling만 (pending은 검토 화면에서만 봄)
 create view item_display with (security_invoker = true) as
 select
   i.id,
@@ -99,7 +99,8 @@ select
   i.is_seasonal
 from items i
 left join stages s on s.item_id = i.id
-where i.status = 'approved';
+where i.status = 'approved'
+  and coalesce(s.override_stage, s.auto_stage, 'pending') <> 'pending';
 
 -- 기간 안 언급 영상 수 (목록 화면). 웹: supabase.rpc('item_counts', { p_from, p_to })
 create function item_counts(p_from date, p_to date)
