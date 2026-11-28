@@ -1,12 +1,12 @@
 -- 늙크크 방지 시스템 DB 스키마 (Supabase / Postgres)
--- Supabase 대시보드 → SQL Editor에 전체를 붙여 넣고 Run.
--- 설계 원칙은 CLAUDE.md "DB 구조", 웹 사용법은 web/README.md.
--- 바꾸려면 팀에 먼저 알리고 CLAUDE.md "DB 구조"와 이 파일을 같이 고칠 것.
+-- Supabase 대시보드 → SQL Editor에 전체를 붙여 넣고 Run
+-- 설계 원칙은 CLAUDE.md "DB 구조", 웹 사용법은 web/README.md
+-- 바꾸려면 팀에 먼저 알리고 CLAUDE.md "DB 구조"와 이 파일을 같이 고칠 것
 
 
 -- ───────────── 테이블 ─────────────
 
-create table items (
+create table items (                             -- 유행 하나 (음식 또는 노래)
   id            serial primary key,
   name          text not null unique,
   category      text not null check (category in ('food', 'music')),
@@ -24,7 +24,7 @@ create table aliases (                           -- 같은 것 다른 이름 (�
   alias   text primary key
 );
 
-create table videos (
+create table videos (                            -- YouTube 영상 하나
   video_id      text primary key,                -- 링크 = https://www.youtube.com/watch?v={video_id}
   title         text,
   thumbnail_url text,
@@ -32,11 +32,11 @@ create table videos (
   channel_title text,
   published_at  timestamptz,
   view_count    bigint,
-  tags          text[],                          -- snippet.tags (이름 추출용, A가 저장)
+  tags          text[],                          -- snippet.tags (이름 추출용, 음악 가수 정보가 여기 있음)
   fetched_at    timestamptz not null default now()
 );
 
-create table extractions (                       -- 이름 추출을 끝낸 영상 (B만 씀). 여기 없는 영상만 LLM에 보냄
+create table extractions (                       -- 이름 추출을 끝낸 영상. 여기 없는 영상만 LLM에 보냄
   video_id     text primary key references videos(video_id) on delete cascade,
   extracted_at timestamptz not null default now()
 );
@@ -47,19 +47,19 @@ create table item_videos (                       -- 어떤 영상이 어떤 유�
   primary key (item_id, video_id)
 );
 
+-- 유행 하나의 현재 단계. 화면 단계 = coalesce(override_stage, auto_stage, 'pending')
 create table stages (
   item_id         int primary key references items(id) on delete cascade,
-  auto_stage      text check (auto_stage     in ('rising', 'hot', 'cooling', 'pending')),
-  override_stage  text check (override_stage in ('rising', 'hot', 'cooling', 'pending')),
+  auto_stage      text check (auto_stage     in ('rising', 'hot', 'cooling', 'pending')),  -- judge.py가 매일 판정
+  override_stage  text check (override_stage in ('rising', 'hot', 'cooling', 'pending')),  -- 사람이 덮어쓴 단계
   override_reason text,
   growth_rate     real,
-  is_featured     boolean not null default false,
-  needs_review    boolean not null default false,
+  is_featured     boolean not null default false,  -- 홈 대표로 고정
+  needs_review    boolean not null default false,  -- 사람 확인 필요 (이슈성 급락 등)
   updated_at      timestamptz not null default now()
 );
 
--- (선택) 네이버 붙일 때
-create table naver_trends (
+create table naver_trends (                      -- (미사용) 네이버 하루치 검색량. 연동을 빼서 비어 있음
   item_id int  references items(id) on delete cascade,
   date    date not null,
   ratio   real,                                  -- 기간 내 최고점 100 기준 상대값
@@ -138,7 +138,7 @@ $$;
 
 
 -- ───────────── 권한 (RLS) ─────────────
--- 정책 없는 테이블(aliases)은 anon이 못 읽음. service role 키는 RLS 무시.
+-- 정책 없는 테이블(aliases, extractions)은 anon이 못 읽음. service role 키는 RLS 무시
 
 alter table items        enable row level security;
 alter table aliases      enable row level security;
@@ -146,7 +146,7 @@ alter table videos       enable row level security;
 alter table item_videos  enable row level security;
 alter table stages       enable row level security;
 alter table naver_trends enable row level security;
-alter table extractions  enable row level security;  -- 정책 없음 → 웹(anon)은 못 읽음
+alter table extractions  enable row level security;
 
 create policy "read approved items" on items
   for select to anon, authenticated using (status = 'approved');
@@ -168,8 +168,8 @@ create policy "read naver of approved items" on naver_trends
 
 
 -- ───────────── API 권한 (GRANT) ─────────────
--- 새 Supabase 프로젝트는 SQL로 만든 테이블에 API 권한을 자동으로 안 줄 수 있음.
--- 행 단위 제한은 위 RLS가 하고, 여기서는 테이블 단위 권한만 줌.
+-- 새 Supabase 프로젝트는 SQL로 만든 테이블에 API 권한을 자동으로 안 줄 수 있음
+-- 행 단위 제한은 위 RLS가 하고, 여기서는 테이블 단위 권한만 줌
 
 grant usage on schema public to anon, authenticated, service_role;
 

@@ -1,7 +1,9 @@
-"""하루 1회 수집 파이프라인 진입점.
+"""하루 1회 수집 파이프라인 진입점 (GitHub Actions가 매일 03:00 KST 실행)
 
-순서: youtube(검색·상세 조회·저장) → extract(이름 추출·동의어 대조) → judge(단계 판정) → describe(설명 초안)
-실행: python -m collector.main
+- 순서: youtube(영상 수집) → extract(이름 추출) → judge(단계 판정) → describe(설명 초안)
+- 각 모듈의 run(db)를 차례로 부름. 한 단계가 실패해도 다음 단계는 실행하고, 실패가 있으면 종료 코드 1
+
+실행: python3 -m collector.main
 """
 import sys
 import time
