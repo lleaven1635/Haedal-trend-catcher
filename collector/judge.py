@@ -2,7 +2,14 @@
 
 - 기준: 한국 시간(KST) 어제까지 최근 7일 vs 그 전 7일 언급 채널 수
 - growth_rate = (이번 7일 채널 수 − 직전 7일 채널 수) / max(직전 7일 채널 수, 1)
-- rising / hot / cooling / pending 판정, 애매하거나 이슈성이면 needs_review = true
+- rising / hot / cooling / pending 판정, 이슈성이면 needs_review = true
+  (c0 = 최근 7일 채널 수, c1 = 그 전 7일, … 최대 8주)
+  1. pending: 8주 채널 합 < MIN_TOTAL_CHANNELS 또는 어느 주도 MIN_CHANNELS 미만 (잡음)
+  2. rising:  c0 ≥ MIN_CHANNELS, c0 > c1, c0 ≥ 최근 4주(c1~c3) 최고값 (새 최고점)
+  3. cooling: 최근 5주(c1~c5) 최고값 ≥ COOLING_PEAK_CHANNELS 이고 c0 ≤ 최고값의 절반
+              또는 2주 연속 감소 (c2 > c1 > c0)
+  4. hot:     c0 + c1 ≥ HOT_TWO_WEEK_CHANNELS (2주 합으로 높은 수준 유지)
+  5. 그 외:   pending
 """
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -13,8 +20,10 @@ from collector.db import get_client
 KST = timezone(timedelta(hours=9))
 
 # ───────────── 판정 임계값 (8단계에서 실제 데이터 보며 조정) ─────────────
-MIN_CHANNELS = 2          # 유행으로 판정하기 위한 최소 언급 채널 수
-HOT_CHANNELS = 4          # 높은 수준 유지(hot)로 보는 최소 채널 수
+MIN_CHANNELS = 2          # 한 주 최소 언급 채널 수 (rising 최소값, 8주 중 한 번은 넘어야 판정)
+MIN_TOTAL_CHANNELS = 3    # 8주 채널 수 합 최소값 (미달이면 잡음으로 보고 pending)
+HOT_TWO_WEEK_CHANNELS = 4  # 최근 2주 채널 수 합이 이 이상이면 hot (높은 수준 유지)
+COOLING_PEAK_CHANNELS = 3  # 최근 5주 최고값이 이 이상이고 이번 주가 그 절반 이하면 cooling
 EVERGREEN_SURGE_RATIO = 1.5  # 상시 인기(is_evergreen) 항목의 평소 대비 급증 배수
 DROP_REVIEW_RATIO = -0.5     # 직전 주 대비 50% 이상 급락 시 검토 필요 표시
 
@@ -72,16 +81,13 @@ def _classify_item(
     weekly_channels: Dict[int, Set[str]],
 ) -> Tuple[str, float, bool]:
     """단일 항목의 (auto_stage, growth_rate, needs_review)를 계산한다."""
-    c0 = len(weekly_channels[0])  # 최근 7일 (어제까지)
-    c1 = len(weekly_channels[1])  # 그 전 7일
-    c2 = len(weekly_channels[2])  # 2주 전 7일
+    counts = [len(weekly_channels[w]) for w in range(8)]  # counts[0] = 최근 7일 (어제까지)
+    c0, c1, c2 = counts[0], counts[1], counts[2]
 
     growth_rate = round((c0 - c1) / max(c1, 1), 4)
     is_evergreen = bool(item.get("is_evergreen"))
     is_seasonal = bool(item.get("is_seasonal"))
-
-    # 최근 2주 이상 연속 감소 → cooling (끝물 경보)
-    is_consecutive_drop = c2 > c1 > c0
+    two_week = c0 + c1
 
     # 이슈성 급등 후 급락 의심 (직전 주에 튀었다가 이번 주 50% 이상 급락)
     is_spike_then_drop = (
@@ -89,38 +95,37 @@ def _classify_item(
         and c1 > c2
         and growth_rate <= DROP_REVIEW_RATIO
     )
+    # 과거 기록 없이 이번 7일 만에 2주 hot 수준으로 폭증
+    is_sudden_new_surge = sum(counts[1:]) == 0 and c0 >= HOT_TWO_WEEK_CHANNELS
 
-    # 1. 데이터 부족 (직전 2주간 기록 없음) 또는 최소 채널 수 미달 → pending
-    if (c1 == 0 and c2 == 0) or max(c0, c1) < MIN_CHANNELS:
-        # 단, 직전 기록 없이 이번 7일 만에 hot 수준으로 폭증한 경우는 검토 플래그
-        sudden_new_surge = (c1 == 0 and c2 == 0 and c0 >= HOT_CHANNELS)
-        return "pending", growth_rate, sudden_new_surge
+    # 1. 잡음 (8주 합 미달, 또는 어느 주도 최소 채널 수 미달) → pending
+    if sum(counts) < MIN_TOTAL_CHANNELS or max(counts) < MIN_CHANNELS:
+        return "pending", growth_rate, False
 
     # 2. 상시 인기(is_evergreen) 예외: 평소(과거 1~7주 평균) 대비 급증할 때만 rising
     if is_evergreen:
-        past_counts = [len(weekly_channels[w]) for w in range(1, 8) if len(weekly_channels[w]) > 0]
+        past_counts = [c for c in counts[1:] if c > 0]
         baseline = (sum(past_counts) / len(past_counts)) if past_counts else float(max(c1, 1))
         if c0 >= MIN_CHANNELS and c0 > c1 and c0 >= baseline * EVERGREEN_SURGE_RATIO:
             return "rising", growth_rate, False
-        if c0 >= HOT_CHANNELS:
+        if two_week >= HOT_TWO_WEEK_CHANNELS:
             return "hot", growth_rate, False
         return "pending", growth_rate, False
 
     # 3. 기본 단계 판정
-    needs_review = is_spike_then_drop
+    needs_review = is_spike_then_drop or is_sudden_new_surge
     if is_seasonal and c0 != c1 and max(c0, c1) >= MIN_CHANNELS:
         needs_review = True
 
-    if is_consecutive_drop:
-        stage = "cooling"
-    elif c0 >= MIN_CHANNELS and c0 > c1:
-        stage = "rising"
-    elif c0 >= HOT_CHANNELS:
-        stage = "hot"
+    recent_peak = max(counts[1:6])  # 지난 5주 최고값 (이번 주 제외)
+    if c0 >= MIN_CHANNELS and c0 > c1 and c0 >= max(counts[1:4]):
+        stage = "rising"  # 최근 4주 중 새 최고점
+    elif (recent_peak >= COOLING_PEAK_CHANNELS and c0 <= recent_peak / 2) or c2 > c1 > c0:
+        stage = "cooling"  # 최근 정점의 절반 이하로 떨어짐, 또는 2주 연속 감소
+    elif two_week >= HOT_TWO_WEEK_CHANNELS:
+        stage = "hot"  # 최근 2주 합이 높은 수준 유지
     else:
-        # 최소 채널 수는 넘겼으나 상승도, hot 유지도, 2주 연속 하락도 아닌 경계 구간
         stage = "pending"
-        needs_review = True
 
     return stage, growth_rate, needs_review
 
