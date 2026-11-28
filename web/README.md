@@ -1,6 +1,6 @@
 # 웹 (Next.js)
 
-웹 팀이 화면을 만들 때 필요한 데이터 약속입니다. 화면 요구사항 원본은 [CLAUDE.md](../CLAUDE.md)의 "화면", DB 정의 원본은 [db/schema.sql](../db/schema.sql)입니다.
+웹 팀이 화면을 만들 때 필요한 데이터 약속입니다. 화면 요구사항 원본은 [README.md](../README.md)의 "주요 기능", DB 정의 원본은 [db/schema.sql](../db/schema.sql)입니다.
 프로젝트 구조, 스타일 도구, 컴포넌트 나누기는 웹 팀이 정합니다.
 
 ## 연결

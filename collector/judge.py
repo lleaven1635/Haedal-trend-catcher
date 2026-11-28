@@ -24,7 +24,7 @@ from collector.db import get_client
 
 KST = timezone(timedelta(hours=9))
 
-# 판정 기준 숫자 (바꾸면 CLAUDE.md "단계 판정 규칙"도 같이)
+# 판정 기준 숫자 (바꾸면 README.md "유행 단계 판정"도 같이)
 MIN_CHANNELS = 2
 MIN_TOTAL_CHANNELS = 3
 HOT_TWO_WEEK_CHANNELS = 4

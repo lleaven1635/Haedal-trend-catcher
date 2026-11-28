@@ -1,7 +1,7 @@
 -- 늙크크 방지 시스템 DB 스키마 (Supabase / Postgres)
 -- Supabase 대시보드 → SQL Editor에 전체를 붙여 넣고 Run
--- 설계 원칙은 CLAUDE.md "DB 구조", 웹 사용법은 web/README.md
--- 바꾸려면 팀에 먼저 알리고 CLAUDE.md "DB 구조"와 이 파일을 같이 고칠 것
+-- 설계 원칙은 README.md "데이터베이스", 웹 사용법은 web/README.md
+-- 바꾸려면 팀에 먼저 알리고 README.md "데이터베이스"와 이 파일을 같이 고칠 것
 
 
 -- ───────────── 테이블 ─────────────
